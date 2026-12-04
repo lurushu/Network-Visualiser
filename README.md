@@ -1,6 +1,6 @@
 # Network & Packet Visualizer
 
-[Live Demo](https://example.com/replace-me) · [Türkçe README](./README.tr.md)
+[Live Demo](https://lurushu.github.io/Network-Visualiser/) · [Türkçe README](./README.tr.md)
 
 ![Preview](./docs/preview.png)
 
