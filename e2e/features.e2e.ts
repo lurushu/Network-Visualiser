@@ -34,7 +34,7 @@ test('modules filter the scenario list and are remembered', async ({ page }) => 
 
 /** Jump to the end, then check that the closing side lingers in TIME_WAIT before both ends are CLOSED. */
 async function expectTimeWaitThenClosed(page: Page) {
-  const slider = page.locator('input[type="range"]')
+  const slider = page.getByRole('slider', { name: 'Tick' })
   const max = Number(await slider.getAttribute('max'))
   await slider.fill(String(max)) // the end of the timeline, which now includes the TIME_WAIT timer
   await expect(stage(page).getByText('CLOSED')).toHaveCount(2) // TIME_WAIT has run out: both ends CLOSED
@@ -241,7 +241,7 @@ test('a transfer started with "Close with FIN" lingers in TIME_WAIT and then let
   await page.getByText('Start TCP transfer').click()
   await page.getByLabel('Close with FIN when done').check()
   await page.getByRole('button', { name: 'Start transfer' }).click()
-  const slider = page.locator('input[type="range"]')
+  const slider = page.getByRole('slider', { name: 'Tick' })
   const max = Number(await slider.getAttribute('max'))
   await slider.fill(String(max - 5)) // the timer is still running
   await expect(stage(page).getByText('TIME_WAIT')).toBeVisible()
