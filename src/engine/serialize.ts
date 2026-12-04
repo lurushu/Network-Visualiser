@@ -1,0 +1,84 @@
+import type { Scenario } from './types'
+
+export const FORMAT = 'network-visualiser/scenario'
+export const VERSION = 1
+
+/** Serialize an authored scenario (before loss resolution) as pretty JSON. */
+export function exportScenario(s: Scenario, name: string): string {
+  return JSON.stringify({ format: FORMAT, version: VERSION, scenario: { ...s, name } }, null, 2)
+}
+
+type Obj = Record<string, unknown>
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+/** Parse and validate scenario JSON. Errors are short English messages naming the offending field. */
+export function parseScenario(text: string): { scenario: Scenario } | { error: string } {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return { error: 'not valid JSON' }
+  }
+  if (!isObj(raw) || raw.format !== FORMAT) return { error: `missing format "${FORMAT}"` }
+  if (raw.version !== VERSION) return { error: `unsupported version ${String(raw.version)}` }
+  const s = raw.scenario
+  if (!isObj(s)) return { error: 'scenario must be an object' }
+  if (!isStr(s.id)) return { error: 'scenario.id must be a non-empty string' }
+  if (!Array.isArray(s.nodes) || s.nodes.length === 0) return { error: 'scenario.nodes must be a non-empty array' }
+  if (!Array.isArray(s.links)) return { error: 'scenario.links must be an array' }
+  if (!Array.isArray(s.packets)) return { error: 'scenario.packets must be an array' }
+
+  const kinds = ['host', 'switch', 'router', 'server']
+  const nodeIds = new Set<string>()
+  for (const [i, n] of s.nodes.entries()) {
+    if (!isObj(n) || !isStr(n.id) || !isStr(n.label) || !isNum(n.x) || !isNum(n.y) || !kinds.includes(n.kind as string))
+      return { error: `nodes[${i}] needs id, label, kind (${kinds.join('/')}), x, y` }
+    if (nodeIds.has(n.id)) return { error: `duplicate node id "${n.id}"` }
+    nodeIds.add(n.id)
+  }
+
+  const linked = new Set<string>()
+  for (const [i, l] of s.links.entries()) {
+    if (!isObj(l) || !isStr(l.id) || !isStr(l.a) || !isStr(l.b)) return { error: `links[${i}] needs id, a, b` }
+    if (!nodeIds.has(l.a) || !nodeIds.has(l.b)) return { error: `links[${i}] references an unknown node` }
+    if (l.latency !== undefined && !(isNum(l.latency) && l.latency > 0)) return { error: `links[${i}].latency must be > 0` }
+    if (l.loss !== undefined && !(isNum(l.loss) && l.loss >= 0 && l.loss <= 1)) return { error: `links[${i}].loss must be 0..1` }
+    linked.add(`${l.a}|${l.b}`).add(`${l.b}|${l.a}`)
+  }
+
+  const packetIds = new Set<string>()
+  for (const [i, p] of s.packets.entries()) {
+    if (!isObj(p) || !isStr(p.id)) return { error: `packets[${i}] needs an id` }
+    if (packetIds.has(p.id)) return { error: `duplicate packet id "${p.id}"` }
+    packetIds.add(p.id)
+    if (!isNum(p.start) || p.start < 0) return { error: `packets[${i}].start must be >= 0` }
+    if (!isNum(p.hopTicks) || p.hopTicks <= 0) return { error: `packets[${i}].hopTicks must be > 0` }
+    if (!Array.isArray(p.path) || p.path.length < 2 || !p.path.every(isStr))
+      return { error: `packets[${i}].path needs at least two node ids` }
+    for (let k = 0; k < p.path.length - 1; k++)
+      if (!linked.has(`${p.path[k]}|${p.path[k + 1]}`))
+        return { error: `packets[${i}] hop ${p.path[k]} → ${p.path[k + 1]} has no link` }
+    if (p.dropAtHop !== undefined && !(isNum(p.dropAtHop) && Number.isInteger(p.dropAtHop) && p.dropAtHop >= 1 && p.dropAtHop < p.path.length))
+      return { error: `packets[${i}].dropAtHop is out of range` }
+    const h = p.headers
+    if (!isObj(h) || !isObj(h.l2) || !isObj(h.l3) || !isObj(h.l4) || typeof h.payload !== 'string')
+      return { error: `packets[${i}].headers needs l2, l3, l4, payload` }
+    if (!isStr(h.l3.srcIp) || !isStr(h.l3.dstIp) || !isStr(h.l3.protocol) || !isNum(h.l3.ttl))
+      return { error: `packets[${i}].headers.l3 needs srcIp, dstIp, protocol, ttl` }
+    if (!isStr(h.l2.srcMac) || !isStr(h.l2.dstMac) || !isStr(h.l2.etherType))
+      return { error: `packets[${i}].headers.l2 needs srcMac, dstMac, etherType` }
+    if (!isNum(h.l4.srcPort) || !isNum(h.l4.dstPort) || typeof h.l4.flags !== 'string')
+      return { error: `packets[${i}].headers.l4 needs srcPort, dstPort, flags` }
+  }
+
+  return {
+    scenario: {
+      ...(s as unknown as Scenario),
+      nameKey: 'scenario.imported.name',
+      descKey: 'scenario.imported.desc',
+      name: isStr(s.name) ? s.name : s.id,
+    },
+  }
+}

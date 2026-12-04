@@ -50,6 +50,8 @@ export interface PacketSpec {
 
 export interface Scenario {
   id: string
+  /** display name for imported scenarios (built-ins use nameKey) */
+  name?: string
   nameKey: string
   descKey: string
   nodes: NetNode[]

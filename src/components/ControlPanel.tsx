@@ -2,6 +2,7 @@ import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
 import { SPEEDS, sim } from '../engine/simulation'
 import { scenarios } from '../engine/scenarios'
+import ScenarioIO from './ScenarioIO'
 import PacketBuilder from './PacketBuilder'
 import PacketInspector from './PacketInspector'
 
@@ -68,6 +69,14 @@ export default function ControlPanel({ selected, onSelect }: { selected: string 
         <div>
           <h3 className="mb-2 text-[11px] uppercase tracking-wider text-muted">{t('ctrl.scenarios')}</h3>
           <ul className="flex flex-col gap-1">
+            {!scenarios.some((s) => s.id === scenario.id) && (
+              <li>
+                <div className="w-full rounded-md border border-[#3a3a42] bg-raised p-2 text-left">
+                  <div className="text-xs font-medium">{scenario.name ?? scenario.id}</div>
+                  <div className="text-[11px] text-muted">{t('scenario.imported.desc')}</div>
+                </div>
+              </li>
+            )}
             {scenarios.map((s) => (
               <li key={s.id}>
                 <button
@@ -91,6 +100,7 @@ export default function ControlPanel({ selected, onSelect }: { selected: string 
         </div>
 
         <PacketBuilder onCreated={onSelect} />
+        <ScenarioIO />
       </div>
 
       <PacketInspector selected={selected} />

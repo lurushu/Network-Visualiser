@@ -1,5 +1,6 @@
 import type { PacketSpec, Scenario, SimState } from './types'
-import { placeholderScenario, scenarios } from './scenarios'
+import { placeholderScenario } from './scenarios'
+import { exportScenario, parseScenario } from './serialize'
 import { resolveLoss } from './loss'
 import { buildPacket, type PacketRequest } from './builder'
 import { clearPositions, savePositions, withSavedPositions } from './layout'
@@ -87,9 +88,6 @@ export function eventsOf(s: Scenario): SimEvent[] {
     .sort((a, b) => a.tick - b.tick)
 }
 
-/** Pristine scenario -> what is simulated: saved layout + seeded link loss and retransmits. */
-const prepare = (s: Scenario, seed: number) => resolveLoss(withSavedPositions(s), seed)
-
 type Listener = () => void
 
 /** Single shared timeline: everything derives from `time` (in ticks). */
@@ -99,9 +97,23 @@ class Simulation {
   private raf = 0
   private last = 0
 
+  /** Authored scenario: layout + user packets, but no loss resolution. Exported as-is. */
+  private source: Scenario
+  /** Node layout as authored, for "reset layout". */
+  private baseNodes: Scenario['nodes']
+
   constructor(scenario: Scenario) {
-    const prepared = prepare(scenario, 1)
+    this.baseNodes = scenario.nodes
+    this.source = withSavedPositions(scenario)
+    const prepared = resolveLoss(this.source, 1)
     this.state = { time: 0, playing: false, speed: 1, seed: 1, scenario: prepared, duration: durationOf(prepared) }
+  }
+
+  /** Recompute the simulated scenario from `source` (seeded loss + retransmits). */
+  private refresh(patch: Partial<SimState> = {}) {
+    const seed = patch.seed ?? this.state.seed
+    const scenario = resolveLoss(this.source, seed)
+    this.set({ ...patch, seed, scenario, duration: durationOf(scenario) })
   }
 
   subscribe = (l: Listener) => {
@@ -165,44 +177,46 @@ class Simulation {
   }
   /** Reposition a node; packets follow because positions derive from the scenario. */
   moveNode = (id: string, x: number, y: number) => {
-    const { scenario } = this.state
-    const moved = { ...scenario, nodes: scenario.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) }
-    savePositions(moved)
-    this.set({ scenario: moved })
+    this.source = { ...this.source, nodes: this.source.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) }
+    savePositions(this.source)
+    this.refresh()
   }
-  /** Drop saved positions and restore the scenario's original layout. */
+  /** Drop saved positions and restore the scenario's original layout (user packets are kept). */
   resetLayout = () => {
-    const original = scenarios.find((s) => s.id === this.state.scenario.id)
-    if (!original) return
-    clearPositions(original.id)
-    const prepared = prepare(original, this.state.seed)
-    this.set({ scenario: prepared, duration: durationOf(prepared) })
+    clearPositions(this.source.id)
+    this.source = { ...this.source, nodes: this.baseNodes }
+    this.refresh()
   }
   /** Append a user-built packet at the current tick; returns an error key on failure. */
   addPacket = (req: Omit<PacketRequest, 'start'>): { id: string } | { error: string } => {
-    const { scenario, time } = this.state
-    const id = `c${scenario.packets.filter((p) => /^c\d+$/.test(p.id)).length + 1}`
-    const r = buildPacket(scenario, { ...req, start: Math.ceil(time) }, id)
+    const { time } = this.state
+    const id = `c${this.source.packets.filter((p) => /^c\d+$/.test(p.id)).length + 1}`
+    const r = buildPacket(this.source, { ...req, start: Math.ceil(time) }, id)
     if ('error' in r) return r
-    // the new packet is subject to the same seeded loss/retransmission as authored ones
-    const next = { ...scenario, packets: [...scenario.packets, ...resolveLoss({ ...scenario, packets: [r.packet] }, this.state.seed).packets] }
-    this.set({ scenario: next, duration: durationOf(next) })
+    this.source = { ...this.source, packets: [...this.source.packets, r.packet] }
+    this.refresh()
     return { id }
   }
   setSpeed = (speed: number) => this.set({ speed })
   loadScenario = (scenario: Scenario) => {
     this.stopLoop()
-    const prepared = prepare(scenario, this.state.seed)
-    this.set({ scenario: prepared, duration: durationOf(prepared), time: 0, playing: false })
+    this.baseNodes = scenario.nodes
+    this.source = withSavedPositions(scenario)
+    this.refresh({ time: 0, playing: false })
   }
   /** Pick a new random seed and replay the current scenario with different losses. */
   reseed = () => {
-    const original = scenarios.find((s) => s.id === this.state.scenario.id)
-    if (!original) return
-    const seed = Math.floor(Math.random() * 1e6)
     this.stopLoop()
-    const prepared = prepare(original, seed)
-    this.set({ seed, scenario: prepared, duration: durationOf(prepared), time: 0, playing: false })
+    this.refresh({ seed: Math.floor(Math.random() * 1e6), time: 0, playing: false })
+  }
+  /** The current authored scenario as JSON text (see serialize.ts). */
+  exportJson = (name: string) => exportScenario(this.source, name)
+  /** Load a scenario from JSON text; returns an English error message on invalid input. */
+  importJson = (text: string): { error: string } | { ok: true } => {
+    const r = parseScenario(text)
+    if ('error' in r) return r
+    this.loadScenario(r.scenario)
+    return { ok: true }
   }
 }
 
