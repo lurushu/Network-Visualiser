@@ -80,6 +80,8 @@ export interface FlowRequest {
   /** UDP: ticks between datagrams */
   interval?: number
   congestion: boolean
+  /** close with a FIN exchange once all data is acknowledged (TCP) */
+  close?: boolean
   /** tick at which the handshake starts */
   start: number
 }
@@ -107,6 +109,7 @@ export function buildFlow(
     flow: {
       id, src: req.src, dst: req.dst, segments: req.segments, window: req.window, start: req.start,
       ...(req.congestion ? { congestion: true } : {}),
+      ...(req.close ? { close: true } : {}),
     },
   }
 }

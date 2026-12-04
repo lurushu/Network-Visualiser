@@ -16,12 +16,13 @@ export default function FlowBuilder() {
   const [segments, setSegments] = useState(20)
   const [window, setWindow] = useState(8)
   const [congestion, setCongestion] = useState(true)
+  const [close, setClose] = useState(false)
   const [kind, setKind] = useState<'tcp' | 'udp'>('tcp')
   const [interval, setIv] = useState(4)
   const [error, setError] = useState<Key | null>(null)
 
   const submit = () => {
-    const r = sim.addFlow({ src, dst, kind, segments, window, interval, congestion })
+    const r = sim.addFlow({ src, dst, kind, segments, window, interval, congestion, close })
     if ('error' in r) return setError(r.error as Key)
     setError(null)
     sim.play()
@@ -76,6 +77,12 @@ export default function FlowBuilder() {
             {t('flow.congestion')}
           </label>
         )}
+        {kind === 'tcp' && (
+          <label className="flex items-center gap-2 text-xs text-muted">
+            <input type="checkbox" checked={close} onChange={(e) => setClose(e.target.checked)} className="accent-[#3ecf8e]" />
+            {t('flow.close')}
+          </label>
+        )}
         {error && <p className="text-xs text-red-400">{t(error)}</p>}
         <button onClick={submit} className="rounded-md border border-line bg-raised py-1.5 text-xs font-medium hover:border-[#3a3a42]">
           {t('flow.start')}
@@ -86,7 +93,7 @@ export default function FlowBuilder() {
             {scenario.flows.map((f) => (
               <li key={f.id} className="flex items-center justify-between font-mono text-[11px]">
                 <span>
-                  {f.id}: {f.src}→{f.dst} · {f.segments} {f.kind === 'udp' ? `dg · /${f.interval ?? 1}t` : `seg · w${f.window}${f.congestion ? ' · cc' : ''}`}
+                  {f.id}: {f.src}→{f.dst} · {f.segments} {f.kind === 'udp' ? `dg · /${f.interval ?? 1}t` : `seg · w${f.window}${f.congestion ? ' · cc' : ''}${f.close ? ' · fin' : ''}`}
                 </span>
                 <button onClick={() => sim.removeFlow(f.id)} className="text-muted hover:text-red-400" aria-label={t('flow.remove')}>
                   ✕

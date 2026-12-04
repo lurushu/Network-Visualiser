@@ -187,6 +187,14 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
   const pump = (now: number) => {
     while (next <= f.segments && next < base + inFlightLimit()) send(next++, now)
   }
+  let closed = false
+  /** Four-way teardown, lossless like the handshake: FIN, ACK, FIN, ACK. The sender closes first. */
+  const teardown = (now: number) => {
+    const finAt = launch(make(`${f.id}-fin`, path, now, true, 'FIN, ACK', 'FIN: sender has no more data'), true)!
+    const finAckAt = launch(make(`${f.id}-finack`, back, finAt, false, 'ACK', 'ACK of the FIN'), true)!
+    const fin2At = launch(make(`${f.id}-fin2`, back, finAckAt + 1, false, 'FIN, ACK', 'FIN: receiver closes its side'), true)!
+    launch(make(`${f.id}-lastack`, path, fin2At, true, 'ACK', 'Final ACK'), true)
+  }
   const sendAck = (a: number, now: number) => {
     const p = make(`${f.id}-ack${++acks}`, back, now, false, 'ACK', `ack=${a}${a === lastAck ? ' (dup)' : ''}`)
     lastAck = a
@@ -216,6 +224,10 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
         dup = 0
         collapsed = false
         pump(e.tick)
+        if (f.close && base > f.segments && !closed) {
+          closed = true
+          teardown(e.tick + 1)
+        }
       } else if (e.ack === base && base <= f.segments && ++dup === DUP_ACK_THRESHOLD) {
         if (f.congestion) {
           ssthresh = Math.max(2, Math.floor(cwnd / 2))

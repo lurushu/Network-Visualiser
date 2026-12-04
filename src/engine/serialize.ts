@@ -100,6 +100,8 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
       if (f.kind !== undefined && f.kind !== 'tcp' && f.kind !== 'udp') return { error: `flows[${i}].kind must be "tcp" or "udp"` }
       if (f.interval !== undefined && !(isNum(f.interval) && f.interval > 0)) return { error: `flows[${i}].interval must be > 0` }
       if (f.congestion !== undefined && typeof f.congestion !== 'boolean') return { error: `flows[${i}].congestion must be true or false` }
+      if (f.close !== undefined && typeof f.close !== 'boolean') return { error: `flows[${i}].close must be true or false` }
+      if (f.close && f.kind === 'udp') return { error: `flows[${i}].close only applies to TCP flows` }
       if (f.rto !== undefined && !(isNum(f.rto) && f.rto > 0)) return { error: `flows[${i}].rto must be > 0` }
     }
   }

@@ -229,3 +229,13 @@ test('NAT scenario: the table fills in as translated packets leave the router', 
   await expect(page.getByText(':61001').first()).toBeVisible()
   await expect(page.getByText('10.0.0.11:49200').first()).toBeVisible()
 })
+
+test('a transfer started with "Close with FIN" ends in TIME_WAIT / CLOSED', async ({ page }) => {
+  await page.getByText('Start TCP transfer').click()
+  await page.getByLabel('Close with FIN when done').check()
+  await page.getByRole('button', { name: 'Start transfer' }).click()
+  await page.getByRole('button', { name: '4x', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 40_000 }) // played to the end
+  await expect(stage(page).getByText('TIME_WAIT')).toBeVisible()
+  await expect(stage(page).getByText('CLOSED')).toBeVisible()
+})

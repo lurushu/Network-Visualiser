@@ -84,6 +84,8 @@ export interface FlowSpec {
   interval?: number
   /** Reno-style congestion control; `window` then acts as the receiver window cap */
   congestion?: boolean
+  /** TCP only: after the last segment is acknowledged, close with the four-way FIN exchange */
+  close?: boolean
 }
 
 export interface CwndPoint {
