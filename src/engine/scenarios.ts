@@ -91,6 +91,46 @@ export const arpScenario: Scenario = {
   ],
 }
 
+/** DHCP: a host with no address broadcasts for one; the router (10.0.0.1) is the DHCP server. */
+const R: [string, string] = ['10.0.0.1', 'aa:00:00:00:00:01']
+const BCAST = 'ff:ff:ff:ff:ff:ff'
+const dhcp = (id: string, path: string[], start: number, from: 'client' | 'server', flags: string, payload: string, yiaddr = false): PacketSpec => {
+  const fromClient = from === 'client'
+  // before it has a lease the client is 0.0.0.0 and everything it sends is a broadcast
+  return {
+    id,
+    path,
+    start,
+    hopTicks: 2,
+    headers: {
+      l2: { srcMac: fromClient ? A[1] : R[1], dstMac: fromClient ? BCAST : A[1], etherType: '0x0800 (IPv4)' },
+      l3: {
+        srcIp: fromClient ? '0.0.0.0' : R[0],
+        dstIp: fromClient ? '255.255.255.255' : yiaddr ? A[0] : '255.255.255.255',
+        protocol: 'UDP',
+        ttl: 64,
+      },
+      l4: { srcPort: fromClient ? 68 : 67, dstPort: fromClient ? 67 : 68, flags },
+      payload,
+    },
+  }
+}
+
+export const dhcpScenario: Scenario = {
+  id: 'dhcp',
+  nameKey: 'scenario.dhcp.name',
+  descKey: 'scenario.dhcp.desc',
+  nodes: lan.map((n) => (n.id === 'rt' ? { ...n, ip: R[0] } : n)),
+  links: lanLinks,
+  packets: [
+    // 1 Discover and 3 Request are broadcasts: the switch floods them to every other port
+    ...['pc2', 'rt'].map((dst, i) => dhcp(`dhcp-discover-${i}`, ['pc1', 'sw', dst], 0, 'client', 'DISCOVER', 'DHCPDISCOVER: any DHCP server out there? (client has no IP yet)')),
+    dhcp('dhcp-offer', ['rt', 'sw', 'pc1'], 5, 'server', 'OFFER', 'DHCPOFFER: yiaddr=10.0.0.11, lease 3600 s, gateway 10.0.0.1', true),
+    ...['pc2', 'rt'].map((dst, i) => dhcp(`dhcp-request-${i}`, ['pc1', 'sw', dst], 10, 'client', 'REQUEST', 'DHCPREQUEST: I accept 10.0.0.11 from server 10.0.0.1')),
+    dhcp('dhcp-ack', ['rt', 'sw', 'pc1'], 15, 'server', 'ACK', 'DHCPACK: 10.0.0.11 is yours; lease 3600 s', true),
+  ],
+}
+
 export const dnsScenario: Scenario = {
   id: 'dns',
   nameKey: 'scenario.dns.name',
@@ -279,4 +319,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario]

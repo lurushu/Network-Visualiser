@@ -207,3 +207,15 @@ test('layout: the page never scrolls and the packet inspector is visible without
   })
   expect(scrolls).toBe(true)
 })
+
+test('DHCP scenario: lives in the DNS & ARP module and its packets show the pre-lease addresses', async ({ page }) => {
+  await page.getByRole('button', { name: 'DNS & ARP' }).click()
+  await page.getByRole('button', { name: /DHCP Lease/ }).click()
+  await page.getByRole('button', { name: 'Step', exact: true }).click()
+  await page.getByRole('button', { name: /^Packet dhcp-discover/ }).first().focus()
+  await page.keyboard.press('Enter')
+  const insp = page.getByRole('region', { name: 'Packet Inspector' })
+  await expect(insp.getByText('0.0.0.0')).toBeVisible()
+  await expect(insp.getByText('255.255.255.255')).toBeVisible()
+  await expect(insp.getByText('ff:ff:ff:ff:ff:ff').first()).toBeVisible()
+})
