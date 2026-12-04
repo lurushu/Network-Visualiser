@@ -223,6 +223,14 @@ class Simulation {
     this.refresh()
     return true
   }
+  renameNode = (id: string, label: string) => {
+    this.source = topo.setNodeLabel(this.source, id, label)
+    this.refresh()
+  }
+  setLink = (id: string, props: { latency?: number | null; loss?: number | null }) => {
+    this.source = topo.setLinkProps(this.source, id, props)
+    this.refresh()
+  }
   removeNode = (id: string) => {
     this.source = topo.removeNode(this.source, id)
     this.refresh()

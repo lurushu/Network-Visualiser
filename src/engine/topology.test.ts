@@ -53,3 +53,22 @@ describe('sim topology ops', () => {
     expect(sim.getSnapshot().scenario.links.some((l) => l.a === id || l.b === id)).toBe(false)
   })
 })
+
+import { setLinkProps, setNodeLabel } from './topology'
+describe('property editing', () => {
+  it('renames nodes, ignoring blank names and trimming', () => {
+    expect(setNodeLabel(s, 'sw', '  Core  ').nodes.find((n) => n.id === 'sw')?.label).toBe('Core')
+    expect(setNodeLabel(s, 'sw', '   ')).toBe(s)
+    expect(setNodeLabel(s, 'sw', 'x'.repeat(50)).nodes.find((n) => n.id === 'sw')?.label).toHaveLength(24)
+  })
+  it('sets and clears latency and loss, clamping invalid values', () => {
+    const link = (sc: typeof s) => sc.links.find((l) => l.id === 'l3')!
+    const set = setLinkProps(s, 'l3', { latency: 5, loss: 0.3 })
+    expect(link(set)).toMatchObject({ latency: 5, loss: 0.3 })
+    expect(link(setLinkProps(set, 'l3', { loss: 7 })).loss).toBe(1)
+    expect('loss' in link(setLinkProps(set, 'l3', { loss: 0 }))).toBe(false)
+    expect('latency' in link(setLinkProps(set, 'l3', { latency: -2 }))).toBe(false)
+    expect(link(setLinkProps(set, 'l3', { loss: null })).latency).toBe(5) // other props untouched
+    expect('latency' in (s.links.find((l) => l.id === 'l3') as object)).toBe(false) // input untouched
+  })
+})

@@ -62,3 +62,33 @@ export function removeNode(s: Scenario, id: string): Scenario {
     flows: s.flows?.filter((f) => f.src !== id && f.dst !== id),
   }
 }
+
+/** Rename a node; blank names are ignored. */
+export function setNodeLabel(s: Scenario, id: string, label: string): Scenario {
+  const trimmed = label.trim().slice(0, 24)
+  if (!trimmed) return s
+  return { ...s, nodes: s.nodes.map((n) => (n.id === id ? { ...n, label: trimmed } : n)) }
+}
+
+/**
+ * Set link properties. `null` (or an invalid value) clears the property:
+ * latency must be > 0 ticks, loss is a probability in (0, 1] (0 means "no loss" and is removed).
+ */
+export function setLinkProps(s: Scenario, id: string, props: { latency?: number | null; loss?: number | null }): Scenario {
+  return {
+    ...s,
+    links: s.links.map((l) => {
+      if (l.id !== id) return l
+      const next = { ...l }
+      if ('latency' in props) {
+        if (props.latency != null && Number.isFinite(props.latency) && props.latency > 0) next.latency = Math.round(props.latency * 10) / 10
+        else delete next.latency
+      }
+      if ('loss' in props) {
+        if (props.loss != null && Number.isFinite(props.loss) && props.loss > 0) next.loss = Math.min(1, props.loss)
+        else delete next.loss
+      }
+      return next
+    }),
+  }
+}
