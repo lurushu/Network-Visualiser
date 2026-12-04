@@ -38,7 +38,7 @@ npm run e2e      # Playwright uçtan uca testleri (üretim paketini bir tarayıc
 
 Sol menüdeki modül, sağ paneldeki senaryo listesini süzer ve seçilince o modülün ilk senaryosunu yükler (mevcut senaryo zaten oradaysa değişmez; içe aktarılan senaryolar her modülde görünür). Seçili modül `localStorage`'da hatırlanır. Senaryoda düğüm/bağlantı/paket/akış/özellik düzenlemesi yapıldıysa, başka bir senaryoya geçmeden veya JSON içe aktarmadan önce onay istenir; "JSON dışa aktar" düzenlemeyi kaydedilmiş sayar. Modül tanımları `src/modules.ts` içindedir.
 
-Temel LAN → Web · ARP çözümleme · DHCP kiralama (Discover, Offer, Request, Ack) · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz · UDP ve TCP · Traceroute · Yönlendirme döngüsü
+Temel LAN → Web · ARP çözümleme · DHCP kiralama (Discover, Offer, Request, Ack) · NAT/PAT (iki istemci tek genel IP, canlı NAT tablosu, eşleşmesiz gelen paket düşer) · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz · UDP ve TCP · Traceroute · Yönlendirme döngüsü
 
 ## Simülasyon modeli
 

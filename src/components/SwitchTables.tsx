@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
-import { macTable, routeTable } from '../engine/tables'
+import { macTable, natTable, routeTable } from '../engine/tables'
 
 export default function SwitchTables() {
   const { t } = useI18n()
@@ -52,6 +52,33 @@ export default function SwitchTables() {
           </table>
         </div>
       ))}
+      {scenario.nodes
+        .filter((n) => n.natIp)
+        .map((rt) => {
+          const rows = natTable(scenario, rt.id, time)
+          return (
+            <div key={`nat-${rt.id}`} className="min-w-52 rounded-md border border-line bg-panel/90 p-2 backdrop-blur">
+              <h3 className="mb-1 text-[10px] uppercase tracking-wider text-muted">
+                {t('table.nat')} · {rt.label} · {rt.natIp}
+              </h3>
+              {rows.length === 0 ? (
+                <p className="text-xs text-muted">{t('table.empty')}</p>
+              ) : (
+                <table className="font-mono text-[11px]">
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={`${r.inside}|${r.outside}`}>
+                        <td className="pr-2">{r.inside}</td>
+                        <td className="pr-2 text-accent">⇄ :{r.outside.split(':')[1]}</td>
+                        <td className="text-fg">{r.hits}×</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )
+        })}
     </div>
   )
 }

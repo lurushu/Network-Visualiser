@@ -15,6 +15,8 @@ export interface NetNode {
   y: number
   ip?: string
   routes?: Route[]
+  /** router doing NAT/PAT: the public address inside hosts are translated to */
+  natIp?: string
 }
 
 export interface NetLink {
@@ -57,6 +59,11 @@ export interface PacketSpec {
   hopExtra?: number[]
   /** control packets in demos that must not be hit by random link loss */
   lossExempt?: boolean
+  /**
+   * Marks a packet that left (`out`) or is about to enter (`in`) a NAT router already translated.
+   * The router's NAT table gains a row when an `out` packet departs; `in` packets reuse it.
+   */
+  nat?: { router: string; dir: 'out' | 'in'; inside: string; outside: string }
   headers: PacketHeaders
 }
 

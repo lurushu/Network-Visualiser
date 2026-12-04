@@ -131,6 +131,48 @@ export const dhcpScenario: Scenario = {
   ],
 }
 
+/** NAT/PAT: PC-1 and PC-2 both use source port 49200; the router rewrites them to one public IP with distinct ports. */
+const PUB = '203.0.113.5'
+const natPacket = (
+  id: string, path: string[], start: number,
+  src: [string, string, number], dst: [string, string, number], flags: string, payload: string,
+  nat: PacketSpec['nat'], extra: Partial<PacketSpec> = {},
+): PacketSpec => ({
+  id, path, start, hopTicks: 2, ...(nat ? { nat } : {}), ...extra,
+  headers: {
+    l2: { srcMac: src[1], dstMac: dst[1], etherType: '0x0800 (IPv4)' },
+    l3: { srcIp: src[0], dstIp: dst[0], protocol: 'TCP', ttl: 64 },
+    l4: { srcPort: src[2], dstPort: dst[2], flags },
+    payload,
+  },
+})
+const natNodes = lan.map((n) => (n.id === 'rt' ? { ...n, ip: R[0], natIp: PUB } : n))
+const P1 = `${A[0]}:49200`, P2 = `${B[0]}:49200`, O1 = `${PUB}:61001`, O2 = `${PUB}:61002`
+const RT: [string, string] = [R[0], R[1]]
+
+export const natScenario: Scenario = {
+  id: 'nat',
+  nameKey: 'scenario.nat.name',
+  descKey: 'scenario.nat.desc',
+  nodes: natNodes,
+  links: lanLinks,
+  packets: [
+    // inside hosts send with private source addresses (same source port on purpose); not translated yet, so no nat tag
+    natPacket('nat-1-in', ['pc1', 'sw', 'rt'], 0, [A[0], A[1], 49200], [S[0], R[1], 80], 'SYN', 'Private source 10.0.0.11:49200 arrives at the router', undefined),
+    natPacket('nat-2-in', ['pc2', 'sw', 'rt'], 1, [B[0], B[1], 49200], [S[0], R[1], 80], 'SYN', 'Private source 10.0.0.12:49200: the same port as PC-1', undefined),
+    // the router rewrites the source (these legs are what the NAT table records) to the public IP and picks a free port per inside host
+    natPacket('nat-1-out', ['rt', 'srv'], 4, [PUB, RT[1], 61001], [S[0], S[1], 80], 'SYN', 'Translated: 10.0.0.11:49200 becomes 203.0.113.5:61001', { router: 'rt', dir: 'out', inside: P1, outside: O1 }),
+    natPacket('nat-2-out', ['rt', 'srv'], 5, [PUB, RT[1], 61002], [S[0], S[1], 80], 'SYN', 'Translated: 10.0.0.12:49200 becomes 203.0.113.5:61002 (port differs)', { router: 'rt', dir: 'out', inside: P2, outside: O2 }),
+    // replies address the public IP; the table maps the port back to the right host
+    natPacket('nat-1-back', ['srv', 'rt'], 8, [S[0], S[1], 80], [PUB, RT[1], 61001], 'SYN, ACK', 'Reply to 203.0.113.5:61001', undefined),
+    natPacket('nat-2-back', ['srv', 'rt'], 9, [S[0], S[1], 80], [PUB, RT[1], 61002], 'SYN, ACK', 'Reply to 203.0.113.5:61002', undefined),
+    natPacket('nat-1-deliver', ['rt', 'sw', 'pc1'], 11, [S[0], RT[1], 80], [A[0], A[1], 49200], 'SYN, ACK', 'Translated back: 61001 becomes 10.0.0.11:49200', { router: 'rt', dir: 'in', inside: P1, outside: O1 }),
+    natPacket('nat-2-deliver', ['rt', 'sw', 'pc2'], 12, [S[0], RT[1], 80], [B[0], B[1], 49200], 'SYN, ACK', 'Translated back: 61002 becomes 10.0.0.12:49200', { router: 'rt', dir: 'in', inside: P2, outside: O2 }),
+    // nobody inside asked for port 61999: no table row, so the router drops it
+    natPacket('nat-unsolicited', ['srv', 'rt'], 15, [S[0], S[1], 80], [PUB, RT[1], 61999], 'SYN', 'Unsolicited inbound: no NAT mapping for :61999, dropped at the router', undefined, { dropAtHop: 1 }),
+  ],
+}
+
 export const dnsScenario: Scenario = {
   id: 'dns',
   nameKey: 'scenario.dns.name',
@@ -319,4 +361,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario]

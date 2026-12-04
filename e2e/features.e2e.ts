@@ -219,3 +219,13 @@ test('DHCP scenario: lives in the DNS & ARP module and its packets show the pre-
   await expect(insp.getByText('255.255.255.255')).toBeVisible()
   await expect(insp.getByText('ff:ff:ff:ff:ff:ff').first()).toBeVisible()
 })
+
+test('NAT scenario: the table fills in as translated packets leave the router', async ({ page }) => {
+  await page.getByRole('button', { name: 'DNS & ARP' }).click()
+  await page.getByRole('button', { name: /NAT \/ PAT/ }).click()
+  await expect(page.getByText('NAT table', { exact: false }).first()).toBeVisible()
+  await expect(page.getByText('203.0.113.5:61001')).toHaveCount(0)
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Step', exact: true }).click()
+  await expect(page.getByText(':61001').first()).toBeVisible()
+  await expect(page.getByText('10.0.0.11:49200').first()).toBeVisible()
+})

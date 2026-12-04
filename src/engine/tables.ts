@@ -62,3 +62,31 @@ export function routeTable(s: Scenario, routerId: string, t: number): RouteRow[]
   }
   return rows
 }
+
+export interface NatRow {
+  inside: string
+  outside: string
+  /** translated packets seen so far, both directions */
+  hits: number
+  since: number
+}
+
+/**
+ * NAT/PAT table of a router at time t. A row appears when the first translated outbound packet
+ * leaves the router; every later packet with the same mapping (either direction) counts as a hit.
+ */
+export function natTable(s: Scenario, routerId: string, t: number): NatRow[] {
+  const rows = new Map<string, NatRow>()
+  const seen = s.packets
+    .filter((p) => p.nat?.router === routerId && p.start <= t)
+    .sort((a, b) => a.start - b.start || (a.nat!.dir === 'out' ? -1 : 1))
+  for (const p of seen) {
+    const { inside, outside } = p.nat!
+    const key = `${inside}|${outside}`
+    const row = rows.get(key)
+    if (row) row.hits++
+    else if (p.nat!.dir === 'out') rows.set(key, { inside, outside, hits: 1, since: p.start })
+    // an inbound packet without a mapping is not translated (it is dropped at the router)
+  }
+  return [...rows.values()]
+}
