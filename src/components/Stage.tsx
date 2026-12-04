@@ -7,6 +7,7 @@ import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
 import { eventsOf, protocolColor, sim, visiblePackets } from '../engine/simulation'
 import { tcpStates } from '../engine/tcp'
+import { rtoTimers } from '../engine/tables'
 import { queueDepth } from '../engine/queue'
 import type { NodeKind } from '../engine/types'
 import { findFreeSpot } from '../engine/topology'
@@ -131,6 +132,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
   const node = (id: string) => scenario.nodes.find((n) => n.id === id)!
   const packets = visiblePackets(scenario, time)
   const tcp = tcpStates(scenario, time)
+  const rto = rtoTimers(scenario, time)
   const drops = eventsOf(scenario).filter((e) => e.kind === 'drop' && time >= e.tick && time < e.tick + 4)
 
   return (
@@ -267,6 +269,16 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
                   {tcp[n.id]}
                 </text>
               )}
+              {(() => {
+                const mine = rto.filter((x) => x.node === n.id).sort((x, y) => x.remaining - y.remaining)[0]
+                return (
+                  mine && (
+                    <text y={50} textAnchor="middle" fill="#f5a524" fontSize={10} fontFamily="monospace" aria-label={`RTO ${Math.ceil(mine.remaining)}`}>
+                      {`RTO ${Math.ceil(mine.remaining)}`}
+                    </text>
+                  )
+                )
+              })()}
             </g>
           ))}
           {drops.map((d) => {

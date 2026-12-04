@@ -16,6 +16,7 @@ export function hash01(seed: number, key: string): number {
 
 /** Index of the node where link loss kills the packet, or undefined if it survives. */
 export function lossHop(s: Scenario, p: PacketSpec, seed: number): number | undefined {
+  if (s.forcedDrops?.includes(p.id) && p.path.length >= 2) return Math.ceil((p.path.length - 1) / 2) // lost mid-way
   for (let i = 0; i < p.path.length - 1; i++) {
     const a = p.path[i], b = p.path[i + 1]
     const loss = s.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))?.loss ?? 0

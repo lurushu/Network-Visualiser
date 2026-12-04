@@ -83,7 +83,20 @@ export function eventsOf(s: Scenario): SimEvent[] {
 }
 
 /** Authored scenario -> simulated scenario: seeded link loss, then simulated flows. */
-const resolve = (s: Scenario, seed: number) => expandFlows(resolveLoss(s, seed), seed)
+export const MAX_LOSS_RATE = 0.4
+
+/**
+ * `lossRate` raises every link's loss to at least that probability; `forcedDrops` are packets that
+ * must be lost. Both are runtime settings: they are applied here and never end up in `source`.
+ */
+const resolve = (s: Scenario, seed: number, lossRate = 0, forcedDrops: string[] = []) => {
+  const withLoss: Scenario = {
+    ...s,
+    ...(lossRate > 0 ? { links: s.links.map((l) => ({ ...l, loss: Math.max(l.loss ?? 0, lossRate) })) } : {}),
+    ...(forcedDrops.length ? { forcedDrops } : {}),
+  }
+  return expandFlows(resolveLoss(withLoss, seed), seed)
+}
 
 type Listener = () => void
 
@@ -103,7 +116,7 @@ class Simulation {
     this.baseNodes = scenario.nodes
     this.source = withSavedPositions(scenario)
     const prepared = resolve(this.source, 1)
-    this.state = { time: 0, playing: false, speed: 1, seed: 1, dirty: false, scenario: prepared, duration: durationOf(prepared) }
+    this.state = { time: 0, playing: false, speed: 1, seed: 1, dirty: false, lossRate: 0, forcedDrops: [], scenario: prepared, duration: durationOf(prepared) }
   }
 
   /** A change the user made to the scenario itself (as opposed to layout or playback): marks it unsaved. */
@@ -114,7 +127,7 @@ class Simulation {
   /** Recompute the simulated scenario from `source` (seeded loss + retransmits). */
   private refresh(patch: Partial<SimState> = {}) {
     const seed = patch.seed ?? this.state.seed
-    const scenario = resolve(this.source, seed)
+    const scenario = resolve(this.source, seed, patch.lossRate ?? this.state.lossRate, patch.forcedDrops ?? this.state.forcedDrops)
     const duration = durationOf(scenario)
     // editing can shorten the timeline; never leave the playhead beyond its end
     this.set({ ...patch, seed, scenario, duration, time: Math.min(patch.time ?? this.state.time, duration) })
@@ -259,11 +272,27 @@ class Simulation {
     this.edit()
   }
   setSpeed = (speed: number) => this.set({ speed })
+  /** Extra loss on every link, 0..MAX_LOSS_RATE. A playback setting: does not mark the scenario edited. */
+  setLossRate = (rate: number) => this.refresh({ lossRate: Math.min(MAX_LOSS_RATE, Math.max(0, Number.isFinite(rate) ? rate : 0)) })
+  /**
+   * Lose the next packet that has not left yet (the earliest start at or after the playhead).
+   * Returns its id, or undefined when nothing is left to send.
+   */
+  dropNext = (): string | undefined => {
+    const { scenario, time, forcedDrops } = this.state
+    const next = scenario.packets
+      .filter((p) => p.start >= time && p.dropAtHop === undefined && !forcedDrops.includes(p.id) && p.path.length >= 2)
+      .sort((a, b) => a.start - b.start)[0]
+    if (!next) return undefined
+    this.refresh({ forcedDrops: [...forcedDrops, next.id] })
+    return next.id
+  }
+  clearForcedDrops = () => this.refresh({ forcedDrops: [] })
   loadScenario = (scenario: Scenario) => {
     this.stopLoop()
     this.baseNodes = scenario.nodes
     this.source = withSavedPositions(scenario)
-    this.refresh({ time: 0, playing: false, dirty: false })
+    this.refresh({ time: 0, playing: false, dirty: false, lossRate: 0, forcedDrops: [] }) // runtime loss settings belong to one scenario
   }
   /** Pick a new random seed and replay the current scenario with different losses. */
   reseed = () => {

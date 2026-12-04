@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
-import { SPEEDS, sim } from '../engine/simulation'
+import { MAX_LOSS_RATE, SPEEDS, sim } from '../engine/simulation'
 import { scenarios } from '../engine/scenarios'
 import Diagnostics from './Diagnostics'
 import FlowStatsTable from './FlowStatsTable'
@@ -16,7 +16,7 @@ const btn =
 
 export default function ControlPanel({ selected, onSelect, module }: { selected: string | null; onSelect: (id: string) => void; module: string }) {
   const { t } = useI18n()
-  const { playing, speed, time, duration, scenario, seed } = useSimulation()
+  const { playing, speed, time, duration, scenario, seed, lossRate, forcedDrops } = useSimulation()
   const lossy = scenario.links.some((l) => l.loss)
   const known = scenarios.map((s) => s.id)
   return (
@@ -71,6 +71,31 @@ export default function ControlPanel({ selected, onSelect, module }: { selected:
             className="w-full accent-[#3ecf8e]"
             aria-label={t('ctrl.tick')}
           />
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex justify-between text-xs text-muted">
+            <span>{t('ctrl.lossRate')}</span>
+            <span className="font-mono text-fg">{Math.round(lossRate * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={MAX_LOSS_RATE * 100}
+            step={1}
+            value={Math.round(lossRate * 100)}
+            onChange={(e) => sim.setLossRate(Number(e.target.value) / 100)}
+            className="w-full accent-[#3ecf8e]"
+            aria-label={t('ctrl.lossRate')}
+          />
+          <div className="mt-2 flex items-center gap-2">
+            <button className={btn} onClick={() => sim.dropNext()}>{t('ctrl.dropNext')}</button>
+            {forcedDrops.length > 0 && (
+              <button className={btn} onClick={sim.clearForcedDrops}>
+                {t('ctrl.clearDrops')} ({forcedDrops.length})
+              </button>
+            )}
+          </div>
         </div>
 
         <div>

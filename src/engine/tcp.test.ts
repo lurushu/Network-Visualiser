@@ -26,10 +26,10 @@ describe('packet loss', () => {
     expect(tcpStates(loss, 100)).toEqual({ pc1: 'ESTABLISHED', srv: 'ESTABLISHED' })
   })
   it('stops drawing the packet at the drop point and emits a drop event', () => {
-    expect(visiblePackets(loss, 3).map((p) => p.spec.id)).toEqual(['syn-1'])
+    expect(visiblePackets(loss, 3).map((p) => p.spec.id)).toEqual(['syn'])
     expect(visiblePackets(loss, 5)).toHaveLength(0)
     const drops = eventsOf(loss).filter((e) => e.kind === 'drop')
-    expect(drops).toEqual([expect.objectContaining({ packetId: 'syn-1', to: 'rt', tick: 4 })])
+    expect(drops).toEqual([expect.objectContaining({ packetId: 'syn', to: 'rt', tick: 4 })])
   })
   it('lost packets do not count as forwarded or reach later switches', () => {
     expect(routeTable(loss, 'rt', 5).every((r) => r.hits === 0)).toBe(true)

@@ -96,3 +96,30 @@ export function natTable(s: Scenario, routerId: string, t: number): NatRow[] {
 export function ripTable(s: Scenario, routerId: string, t: number): RipRow[] {
   return ripTableAt(s.nodes, s.links, s.packets, routerId, t)
 }
+
+export interface RtoTimer {
+  /** the node whose retransmission timer is running (the sender of the lost packet) */
+  node: string
+  packetId: string
+  remaining: number
+  total: number
+}
+
+/** id of the retransmission that follows packet `id`: seg3 -> seg3-r1 -> seg3-r2 */
+export const retransmissionId = (id: string) => (/-r(\d+)$/.test(id) ? id.replace(/-r(\d+)$/, (_, n) => `-r${Number(n) + 1}`) : `${id}-r1`)
+
+/**
+ * Retransmission timers that are running at time t: a lost TCP packet starts its sender's timer when
+ * it leaves; the timer ends when the retransmission is sent. Only lost packets are listed (for a
+ * delivered one the ACK cancels the timer, so there is nothing to count down to).
+ */
+export function rtoTimers(s: Scenario, t: number): RtoTimer[] {
+  const byId = new Map(s.packets.map((p) => [p.id, p]))
+  const out: RtoTimer[] = []
+  for (const p of s.packets) {
+    if (p.dropAtHop === undefined || p.headers.l3.protocol !== 'TCP') continue
+    const retry = byId.get(retransmissionId(p.id))
+    if (retry && t >= p.start && t < retry.start) out.push({ node: p.path[0], packetId: p.id, remaining: retry.start - t, total: retry.start - p.start })
+  }
+  return out
+}

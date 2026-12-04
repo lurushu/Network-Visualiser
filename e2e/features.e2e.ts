@@ -316,3 +316,23 @@ test('TCP packets carry Seq/Ack numbers on the stage and in the inspector', asyn
   await expect(insp.getByText('5000', { exact: true })).toBeVisible()
   await expect(insp.getByText('1001', { exact: true })).toBeVisible()
 })
+
+test('Drop next packet loses a packet, shows the RTO countdown and the retransmission goes out', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP & Transport' }).click()
+  await scenarioButton(page, /Full TCP session/).click()
+  await page.getByRole('button', { name: 'Drop next packet' }).click()
+  await expect(page.getByRole('button', { name: /Clear drops \(1\)/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Step', exact: true }).click()
+  await page.getByRole('button', { name: 'Step', exact: true }).click()
+  await expect(stage(page).getByText(/^RTO 8$/)).toBeVisible() // 10-tick timer, 2 ticks gone
+  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Step', exact: true }).click()
+  await expect(stage(page).getByText(/^RTO /)).toHaveCount(0) // the timer fired at tick 10: the SYN was resent
+})
+
+test('loss rate slider is clamped to 40% and shown', async ({ page }) => {
+  const slider = page.getByRole('slider', { name: 'Packet loss rate' })
+  await slider.fill('40')
+  await expect(slider).toHaveValue('40')
+  await expect(page.locator('span.font-mono', { hasText: /^40%$/ })).toBeVisible()
+  expect(await slider.getAttribute('max')).toBe('40')
+})

@@ -244,8 +244,8 @@ export const tcpLossScenario: Scenario = {
   nodes: lan,
   links: lanLinks,
   packets: numbered([
-    { ...mk('syn-1', ['pc1', 'sw', 'rt', 'srv'], 0, A, S, [49154, 80, 'SYN'], 'TCP', 'SYN (lost at the router)'), dropAtHop: 2 },
-    mk('syn-2', ['pc1', 'sw', 'rt', 'srv'], 10, A, S, [49154, 80, 'SYN'], 'TCP', 'SYN retransmission after timeout'),
+    { ...mk('syn', ['pc1', 'sw', 'rt', 'srv'], 0, A, S, [49154, 80, 'SYN'], 'TCP', 'SYN (lost at the router)'), dropAtHop: 2 },
+    mk('syn-r1', ['pc1', 'sw', 'rt', 'srv'], 10, A, S, [49154, 80, 'SYN'], 'TCP', 'SYN retransmission after timeout'),
     mk('synack', ['srv', 'rt', 'sw', 'pc1'], 17, S, A, [80, 49154, 'SYN, ACK'], 'TCP', 'SYN-ACK'),
     mk('ack', ['pc1', 'sw', 'rt', 'srv'], 24, A, S, [49154, 80, 'ACK'], 'TCP', 'ACK — connection established'),
   ]),

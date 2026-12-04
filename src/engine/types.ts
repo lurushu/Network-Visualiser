@@ -108,6 +108,8 @@ export interface FlowTrace {
 }
 
 export interface Scenario {
+  /** runtime only (set by the simulation, never exported): packet ids that must be lost */
+  forcedDrops?: string[]
   id: string
   /** display name for imported scenarios (built-ins use nameKey) */
   name?: string
@@ -132,4 +134,8 @@ export interface SimState {
   seed: number
   /** the scenario was edited (nodes, links, packets, flows, properties) since it was loaded or exported */
   dirty: boolean
+  /** extra loss probability (0..0.4) applied to every link on top of the link's own loss */
+  lossRate: number
+  /** ids of packets the user asked to drop ("drop next packet"); they are lost on the way */
+  forcedDrops: string[]
 }

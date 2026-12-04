@@ -47,8 +47,8 @@ describe('packetsCsv / eventsCsv', () => {
   it('reports the lost SYN as dropped at the router and the others as delivered', () => {
     const rows = parse(packetsCsv(tcpLossScenario))
     const status = Object.fromEntries(rows.slice(1).map((r) => [r[0], r[3]]))
-    expect(status['syn-1']).toBe('dropped at rt')
-    expect(status['syn-2']).toBe('delivered')
+    expect(status['syn']).toBe('dropped at rt')
+    expect(status['syn-r1']).toBe('delivered')
   })
   it('names the drop reason for a TTL expiry', () => {
     const rows = parse(packetsCsv(tracerouteScenario))

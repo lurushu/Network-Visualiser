@@ -28,7 +28,7 @@ describe('authored TCP numbering', () => {
     expect(ack2.seq).toBe(fin1.seq! + 1)
   })
   it('a retransmitted SYN reuses the original sequence number', () => {
-    expect(by(tcpLossScenario, 'syn-2').seq).toBe(by(tcpLossScenario, 'syn-1').seq)
+    expect(by(tcpLossScenario, 'syn-r1').seq).toBe(by(tcpLossScenario, 'syn').seq)
   })
   it('numbers every TCP packet of TLS and web scenarios, and leaves DNS (UDP-like) packets alone', () => {
     for (const p of tlsScenario.packets) expect(p.headers.l4.seq, p.id).toBeTypeOf('number')
