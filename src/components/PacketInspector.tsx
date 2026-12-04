@@ -5,6 +5,7 @@ import type { Key } from '../i18n/dict'
 import { useSimulation } from '../engine/useSimulation'
 import { arrivalAt, lastHop, lastPacket } from '../engine/simulation'
 import { ttlProfile } from '../engine/ttl'
+import DnsSection from './DnsSection'
 
 function Section({ title, rows }: { title: string; rows: [Key, string | number][] }) {
   const { t } = useI18n()
@@ -69,6 +70,7 @@ export default function PacketInspector({ selected }: { selected: string | null 
                 ...(pkt.headers.l4.ack !== undefined ? [['f.ack', pkt.headers.l4.ack] as [Key, number]] : []),
               ]}
             />
+            {pkt.dns && <DnsSection dns={pkt.dns} />}
             {ttl && (
               <section className="mb-4">
                 <h3 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.ttl')}</h3>

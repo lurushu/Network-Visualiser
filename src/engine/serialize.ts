@@ -1,4 +1,5 @@
 import type { Scenario } from './types'
+import { isDnsConfig } from './dns'
 
 export const FORMAT = 'network-visualiser/scenario'
 export const VERSION = 1
@@ -95,6 +96,19 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
     const q = p as Obj
     if (q.dependsOn !== undefined && !(isStr(q.dependsOn) && packetIds.has(q.dependsOn)))
       return { error: `packets[${i}].dependsOn must be the id of another packet` }
+  }
+  if (s.dns !== undefined) {
+    if (!isDnsConfig(s.dns) || !Object.values(s.dns).every((id) => nodeIds.has(id))) return { error: 'dns needs client, resolver, root, tld and auth, all existing node ids' }
+  }
+  const rrOk = (r: unknown) => isObj(r) && isStr(r.name) && ['A', 'NS', 'CNAME', 'SOA'].includes(r.type as string) && isNum(r.ttl) && r.ttl >= 0 && typeof r.data === 'string'
+  for (const [i, p] of s.packets.entries()) {
+    const m = (p as Obj).dns
+    if (m === undefined) continue
+    if (!isObj(m) || !isStr(m.qname) || m.qtype !== 'A' || typeof m.response !== 'boolean' || typeof m.rd !== 'boolean' || !isNum(m.id))
+      return { error: `packets[${i}].dns needs id, qname, qtype "A", response and rd` }
+    if (m.rcode !== 'NOERROR' && m.rcode !== 'NXDOMAIN') return { error: `packets[${i}].dns.rcode must be NOERROR or NXDOMAIN` }
+    for (const k of ['answers', 'authority', 'additional'] as const)
+      if (!Array.isArray(m[k]) || !(m[k] as unknown[]).every(rrOk)) return { error: `packets[${i}].dns.${k} must be a list of records (A, NS, CNAME, SOA)` }
   }
   if (s.firewall !== undefined) {
     const f = s.firewall

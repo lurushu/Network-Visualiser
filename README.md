@@ -13,6 +13,7 @@ An interactive network and packet simulator for learning. Watch packets travel b
 | Network Overview | A LAN reaching a web server through a switch and router |
 | TCP & Transport | Handshake, loss and retransmission, sliding window, congestion control, bottleneck queues, UDP, TLS 1.3, FIN teardown with TIME_WAIT |
 | DNS & ARP | ARP, DHCP (DORA), NAT/PAT, DNS, and a full web page load (DNS, TCP, TLS, HTTP) |
+| DNS Resolution | A stub client, a recursive resolver and root / .com TLD / authoritative servers: cold lookups, resolver cache hits, expired TTLs, CNAME chains and NXDOMAIN; both caches count their TTLs down live, and you can type any name to resolve |
 | Firewall | An editable first-match rule table (ALLOW / DROP / REJECT by protocol and port) in front of four services: allowed packets turn green, DROP vanishes silently while the client's timeout counts down, REJECT answers at once with a RST or ICMP unreachable; shadowed rules are flagged |
 | Routing & ICMP | Traceroute, a routing loop ending in TTL expiry, RIP convergence and link failure |
 

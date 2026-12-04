@@ -9,6 +9,7 @@ import { eventsOf, protocolColor, sim, visiblePackets } from '../engine/simulati
 import { tcpStates } from '../engine/tcp'
 import { rtoTimers } from '../engine/tables'
 import TcpStatePanel from './TcpStatePanel'
+import DnsCaches from './DnsCaches'
 import { verdictOf } from '../engine/firewall'
 import { queueDepth } from '../engine/queue'
 import type { NodeKind } from '../engine/types'
@@ -385,6 +386,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
       {showInfo && (
         <div className={`pointer-events-none absolute left-3 flex max-h-[calc(100%-8rem)] flex-col gap-2 overflow-hidden ${edit ? 'top-14' : 'top-3'}`}>
           <SwitchTables />
+          <DnsCaches />
           <CwndChart />
         </div>
       )}

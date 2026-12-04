@@ -1,5 +1,40 @@
 export type NodeKind = 'host' | 'switch' | 'router' | 'server'
 
+export type DnsType = 'A' | 'NS' | 'CNAME' | 'SOA'
+
+/** A DNS resource record. `ttl` is in ticks. */
+export interface DnsRr {
+  name: string
+  type: DnsType
+  ttl: number
+  data: string
+}
+
+export interface DnsMessage {
+  /** transaction id */
+  id: number
+  qname: string
+  qtype: 'A'
+  response: boolean
+  rcode: 'NOERROR' | 'NXDOMAIN'
+  /** recursion desired (stub -> resolver) */
+  rd: boolean
+  /** authoritative answer */
+  aa?: boolean
+  answers: DnsRr[]
+  authority: DnsRr[]
+  additional: DnsRr[]
+}
+
+/** The five roles of a DNS lookup scenario. */
+export interface DnsConfig {
+  client: string
+  resolver: string
+  root: string
+  tld: string
+  auth: string
+}
+
 export type FwAction = 'ALLOW' | 'DROP' | 'REJECT'
 
 /** One firewall rule. `port` null = any port. Rules are checked top to bottom; the first match decides. */
@@ -95,6 +130,8 @@ export interface PacketSpec {
   dependsOn?: string
   /** set by the firewall: id of the rule that decided this packet, or 'default' */
   fwRule?: string
+  /** a DNS query or response (shown in the inspector; caches are derived from responses) */
+  dns?: DnsMessage
   nat?: { router: string; dir: 'out' | 'in'; inside: string; outside: string }
   headers: PacketHeaders
 }
@@ -133,6 +170,8 @@ export interface FlowTrace {
 }
 
 export interface Scenario {
+  /** which nodes play client, recursive resolver, root, TLD and authoritative server */
+  dns?: DnsConfig
   /** packet filter (see Firewall) */
   firewall?: Firewall
   /** runtime only (set by the simulation, never exported): packet ids that must be lost */

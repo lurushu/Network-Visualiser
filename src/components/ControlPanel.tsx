@@ -11,6 +11,7 @@ import { confirmDiscard } from './guard'
 import { inModule, moduleById } from '../modules'
 import PacketInspector from './PacketInspector'
 import FirewallPanel from './FirewallPanel'
+import DnsLookupPanel from './DnsLookupPanel'
 
 const btn =
   'rounded-md border border-line bg-raised px-3 py-1.5 text-xs font-medium text-fg hover:border-[#3a3a42] disabled:opacity-40'
@@ -135,6 +136,7 @@ export default function ControlPanel({ selected, onSelect, module }: { selected:
           )}
         </div>
 
+        <DnsLookupPanel />
         <FirewallPanel />
         <FlowStatsTable />
 

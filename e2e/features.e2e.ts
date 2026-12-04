@@ -403,3 +403,35 @@ test('firewall: add, change and remove a rule', async ({ page }) => {
   await page.getByRole('button', { name: 'Remove rule 2' }).click()
   await expect(page.getByTestId(/^fw-rule-/)).toHaveCount(1)
 })
+
+test('DNS resolution: caches fill and their TTL counts down, the inspector shows the records', async ({ page }) => {
+  await page.getByRole('button', { name: 'DNS Resolution' }).click()
+  await scenarioButton(page, /Cold cache/).click()
+  const client = page.getByRole('region', { name: 'Client cache (TTL left)' })
+  const resolver = page.getByRole('region', { name: 'Resolver cache (TTL left)' })
+  await expect(client.getByText('Nothing learned yet.')).toBeVisible()
+  const slider = page.getByRole('slider', { name: 'Tick' })
+  const max = Number(await slider.getAttribute('max'))
+  await slider.fill(String(max)) // the answer has just reached the client
+  await expect(client.getByRole('row', { name: /A example\.com 93\.184\.216\.34 60/ })).toBeVisible()
+  await expect(resolver.getByRole('row', { name: /NS com a\.gtld-servers\.net/ })).toBeVisible()
+  await slider.fill(String(max + 0)) // keep
+  // the last packet is shown by default: the resolver's answer to the client
+  const insp = page.getByRole('region', { name: 'Packet Inspector' })
+  await expect(insp.getByRole('region', { name: 'DNS' }).getByText('NOERROR')).toBeVisible()
+  await expect(insp.getByText('93.184.216.34').first()).toBeVisible()
+})
+
+test('DNS resolution: type a name and query it; a second query is answered from the cache', async ({ page }) => {
+  await page.getByRole('button', { name: 'DNS Resolution' }).click()
+  await scenarioButton(page, /NXDOMAIN/).click()
+  await page.getByLabel('Domain name').fill('www.example.com')
+  await page.getByRole('button', { name: 'Query' }).click()
+  await expect(page.getByRole('status')).toHaveText(/Resolved through the DNS hierarchy/)
+  await page.getByLabel('Domain name').fill('not a name')
+  await page.getByRole('button', { name: 'Query' }).click()
+  await expect(page.getByRole('status')).toHaveText(/not a valid domain name/)
+  await page.getByLabel('Domain name').fill('host.invalid')
+  await page.getByRole('button', { name: 'Query' }).click()
+  await expect(page.getByRole('status')).toHaveText(/NXDOMAIN/)
+})

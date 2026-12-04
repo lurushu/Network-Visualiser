@@ -16,6 +16,7 @@ export const MODULES: Module[] = [
     scenarioIds: ['tcp-loss', 'tcp-session', 'tcp-synack-loss', 'tcp-rst', 'tls', 'lossy', 'window', 'congestion', 'bottleneck', 'shared', 'udp', 'wan'],
   },
   { id: 'dns', labelKey: 'module.dns', scenarioIds: ['arp', 'dhcp', 'nat', 'dns', 'web'] },
+  { id: 'dnsres', labelKey: 'module.dnsres', scenarioIds: ['dns-cold', 'dns-cache', 'dns-ttl', 'dns-nx'] },
   { id: 'firewall', labelKey: 'module.firewall', scenarioIds: ['fw-default-deny', 'fw-campus', 'fw-order'] },
   { id: 'routing', labelKey: 'module.routing', scenarioIds: ['placeholder', 'traceroute', 'ttl-loop', 'rip'] },
 ]

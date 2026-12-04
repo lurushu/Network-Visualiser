@@ -8,6 +8,7 @@ import { exportScenario, parseScenario } from './serialize'
 import { expandFlows } from './flow'
 import { resolveLoss } from './loss'
 import { applyFirewall } from './firewall'
+import { dnsLookup, normalizeName, validName, type DnsOutcome } from './dns'
 import { buildFlow, buildPacket, type FlowRequest, type PacketRequest } from './builder'
 import { clearPositions, savePositions, withSavedPositions } from './layout'
 
@@ -241,6 +242,26 @@ class Simulation {
     this.source = { ...this.source, packets: [...this.source.packets, ...r.packets] }
     this.edit()
     return { id: r.packets[0].id }
+  }
+  /**
+   * Look up a name from the playhead: the packets are added to the scenario and the caches (derived from
+   * them) fill as they arrive. Answered from the client cache = no packets. Error key for a malformed name.
+   */
+  addDnsLookup = (name: string, bypassClient = false): { outcome: DnsOutcome; name: string } | { error: 'err.dnsName' | 'err.dnsNone' } => {
+    const qname = normalizeName(name)
+    if (!this.source.dns) return { error: 'err.dnsNone' }
+    if (!validName(qname)) return { error: 'err.dnsName' }
+    const used = new Set(this.source.packets.map((p) => p.id.split('-')[0]))
+    let n = 1
+    while (used.has(`q${n}`)) n++
+    // judge by the resolved timeline: caches fill from every packet that will have arrived by then
+    const start = Math.ceil(this.state.time)
+    const r = dnsLookup({ ...this.state.scenario, dns: this.source.dns }, qname, start, { prefix: `q${n}`, bypassClient })
+    if (r.packets.length) {
+      this.source = { ...this.source, packets: [...this.source.packets, ...r.packets] }
+      this.edit()
+    }
+    return { outcome: r.outcome, name: qname }
   }
   /** Add a TCP flow starting at the current tick; returns an error key on failure. */
   addFlow = (req: Omit<FlowRequest, 'start'>): { id: string } | { error: string } => {

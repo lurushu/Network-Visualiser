@@ -1,6 +1,8 @@
 import { traceroute, ttlLoop } from './icmp'
 import { ripUpdates } from './rip'
 import { numbered } from './seqnum'
+import { dnsLookup, TTL } from './dns'
+import { arrivalAt as arrivalOf, lastHop as lastHopOf } from './timing'
 import type { PacketSpec, Scenario } from './types'
 
 const mk = (
@@ -541,4 +543,44 @@ export const fwOrderScenario = fwScenario(
   'ALLOW',
 )
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, synackLossScenario, rstScenario, tlsScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario, fwDefaultDenyScenario, fwCampusScenario, fwOrderScenario]
+/** DNS lab: a stub client, a recursive resolver and the three levels of authoritative servers. */
+const dnsLabBase: Scenario = {
+  id: 'dns-lab',
+  nameKey: 'scenario.dnscold.name',
+  descKey: 'scenario.dnscold.desc',
+  dns: { client: 'cl', resolver: 'rs', root: 'root', tld: 'tld', auth: 'auth' },
+  nodes: [
+    { id: 'cl', label: 'Client', kind: 'host', x: 90, y: 300, ip: '192.168.1.10' },
+    { id: 'rs', label: 'Resolver', kind: 'server', x: 340, y: 300, ip: '1.1.1.1' },
+    { id: 'root', label: 'Root', kind: 'server', x: 640, y: 110, ip: '198.41.0.4' },
+    { id: 'tld', label: '.com TLD', kind: 'server', x: 640, y: 300, ip: '192.5.6.30' },
+    { id: 'auth', label: 'example.com', kind: 'server', x: 640, y: 490, ip: '199.43.135.53' },
+  ],
+  links: [
+    { id: 'd1', a: 'cl', b: 'rs', latency: 2 },
+    { id: 'd2', a: 'rs', b: 'root', latency: 6 },
+    { id: 'd3', a: 'rs', b: 'tld', latency: 5 },
+    { id: 'd4', a: 'rs', b: 'auth', latency: 4 },
+  ],
+  packets: [],
+}
+/** Run lookups one after another; each starts `after` ticks past the end of everything so far. */
+const dnsLab = (id: string, key: string, lookups: { name: string; after: number; bypassClient?: boolean }[]): Scenario => {
+  let s: Scenario = { ...dnsLabBase, id, nameKey: `scenario.${key}.name`, descKey: `scenario.${key}.desc` }
+  lookups.forEach((l, i) => {
+    const end = Math.max(0, ...s.packets.map((p) => arrivalOf(s, p, lastHopOf(p))))
+    const r = dnsLookup(s, l.name, s.packets.length ? end + l.after : l.after, { prefix: `l${i + 1}`, bypassClient: l.bypassClient })
+    s = { ...s, packets: [...s.packets, ...r.packets] }
+  })
+  return s
+}
+/** Nothing is cached: client -> resolver -> root -> TLD -> authoritative and all the way back. */
+export const dnsColdScenario = dnsLab('dns-cold', 'dnscold', [{ name: 'example.com', after: 0 }])
+/** A second client asks within the TTL: the resolver answers from its cache, no trip to the servers. */
+export const dnsCacheScenario = dnsLab('dns-cache', 'dnscache', [{ name: 'example.com', after: 0 }, { name: 'example.com', after: 8, bypassClient: true }])
+/** The A record expires after TTL.a but the delegations live on: the resolver goes straight to the authoritative server. */
+export const dnsTtlScenario = dnsLab('dns-ttl', 'dnsttl', [{ name: 'example.com', after: 0 }, { name: 'example.com', after: TTL.a + 10 }])
+/** A name that does not exist: the authoritative server says NXDOMAIN. */
+export const dnsNxScenario = dnsLab('dns-nx', 'dnsnx', [{ name: 'missing.example.com', after: 0 }])
+
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, synackLossScenario, rstScenario, tlsScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario, fwDefaultDenyScenario, fwCampusScenario, fwOrderScenario, dnsColdScenario, dnsCacheScenario, dnsTtlScenario, dnsNxScenario]
