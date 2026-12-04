@@ -25,7 +25,7 @@ export default function SplitMetrics() {
       <table className="w-full font-mono text-[11px]">
         <thead>
           <tr>
-            <th className="px-1 py-0.5 text-left font-normal text-muted" />
+            <th scope="col" className="px-1 py-0.5 text-left font-normal text-muted"><span className="sr-only">{t('split.metric')}</span></th>
             {cols.map(({ f, st }) => (
               <th key={f.id} scope="col" className="px-1 py-0.5 text-right font-semibold uppercase text-accent">{st.kind}</th>
             ))}

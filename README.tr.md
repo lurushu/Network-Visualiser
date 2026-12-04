@@ -121,3 +121,7 @@ e2e/             Playwright testleri (duman, özellik, erişilebilirlik)
 ## Dağıtım
 
 `.github/workflows/ci.yml` her push ve pull request'te test + build çalıştırır. `.github/workflows/pages.yml` `main` push'unda GitHub Pages'e yayın yapar; bunun çalışması için depoda **Settings → Pages → Source: GitHub Actions** seçilmelidir.
+
+## Son eklenenler
+
+Güvenlik duvarı (kural tablosu, ALLOW/DROP/REJECT), DNS çözümleme (root/TLD/yetkili sunucu, önbellek ve TTL, NXDOMAIN), TLS 1.3 (CA düğümü, şifreli tünel, süresi dolmuş sertifika ve ortadaki adam senaryoları), TCP ve UDP bölünmüş görünümü ve "Bağlantıyı kopyala" ile paylaşım. Ayrıntılar için İngilizce [README.md](./README.md) dosyasına bakın.

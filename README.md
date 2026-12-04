@@ -29,7 +29,14 @@ An interactive network and packet simulator for learning. Watch packets travel b
 - **Flow builder.** Start TCP (optionally with congestion control and FIN close) or UDP flows between any two hosts and compare their statistics.
 - **Import / export / share.** Scenarios (with firewall rules, loss rate and seed) as validated JSON; packets and the event log as CSV; a **Copy link** button that reopens the module, scenario, loss rate, seed and edited firewall rules from the URL hash.
 - **i18n.** Full English and Turkish UI.
+- **Verified.** 318 unit tests, plus Playwright runs that visit every scenario in both languages at four widths, checking console errors, horizontal overflow and axe violations.
 - **Accessible and responsive.** Keyboard navigation, focus rings, axe-clean at four widths, and a layout that stacks on small screens.
+
+## Known limits
+
+- It is a teaching model, not a packet-accurate emulator: TLS records are simulated (no real cryptography), DNS knows one zone (`example.com`), TCP uses a fixed 20-tick TIME_WAIT and a node with several open connections shows one state label.
+- Link failure (`downAt`) affects only RIP; negative DNS answers are not cached.
+- Topology edits are not part of share links; export JSON for those.
 
 ## Tech
 
