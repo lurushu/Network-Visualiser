@@ -23,7 +23,9 @@ npm run build    # tsc -b && vite build  ->  dist/
 
 **Klavye:** `Space` oynat/duraklat · `R` sıfırla · `←` `→` adım geri/ileri. Topoloji düzenleme modunda `Delete` seçileni siler, `Esc` seçimi temizler.
 
-**Paket İnceleyici:** bir pakete (veya olay günlüğündeki satıra) tıklayın; seçim yoksa son paket gösterilir. L2/L3/L4 başlıkları, payload özeti ve sadeleştirilmiş bir hex görünümü içerir.
+**Paket İnceleyici:** bir pakete (veya olay günlüğündeki satıra) tıklayın; seçim yoksa son paket gösterilir. L2/L3/L4 başlıkları, hop başına TTL (paketin şu an ulaştığı düğüm işaretli), payload özeti ve sadeleştirilmiş bir hex görünümü içerir.
+
+**Ping / traceroute:** sağ paneldeki "Ping / traceroute" bölümünden iki IP'li düğüm arasında echo isteği + yanıtı veya TTL sondaları başlatılır. Düzenleyicide eklenen router'lar IP alır, dolayısıyla traceroute'ta cevap verirler; switch'ler L2 olduğu için görünmez.
 
 **Topoloji düzenleme:** sahnede "Topolojiyi düzenle" ile düğüm (host, switch, router, sunucu) ekleyin, bağlayın, silin. Seçili düğümün adı ile seçili bağlantının gecikme, kayıp yüzdesi, hizmet süresi ve kuyruk sınırı özellik panelinden değiştirilir. Düğüm konumları senaryo başına `localStorage`'a kaydedilir; topoloji değişiklikleri kaydedilmez, kalıcı olması için JSON'a aktarın.
 
@@ -53,7 +55,7 @@ yazılmış senaryo ──► resolveLoss (tohumlu bağlantı kaybı + TCP yenid
 
 - Hızlı kurtarma (fast recovery) sadeleştirilmiştir; SACK, gecikmeli ACK ve eşzamanlı kapanış yoktur.
 - Kuyruklanma yalnızca akış paketlerine uygulanır (el yazısı paketler ve el sıkışma kuyruğa girmez). Akışlar paylaşılan kuyrukta birbirini etkiler ("İki akış, tek darboğaz" senaryosunda akış a tek başına 365. tick'te biterken rakiple 578'de biter), ama paylaşım adil olmak zorunda değildir: akışların kayıp sayıları ve bitiş süreleri farklı çıkar.
-- Paket İnceleyici'deki TTL, paketin çıkış anındaki başlangıç değeridir; hop başına düşen değer gösterilmez.
+- Başlık alanındaki TTL paketin çıkış değeridir; hop başına değer (yalnızca router'lar düşürür) inceleyicideki "Hop başına TTL" satırında ayrıca hesaplanıp gösterilir.
 - Hex görünümü örnekleyicidir: IP checksum 0'dır, ARP yalnızca Ethernet başlığı + payload içerir.
 - Akışta FIN ile kapanış yoktur (yalnızca "Tam TCP oturumu" senaryosunda el yazısı olarak vardır).
 

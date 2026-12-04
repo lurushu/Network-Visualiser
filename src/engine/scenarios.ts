@@ -17,7 +17,7 @@ const mk = (
   hopTicks: 2,
   headers: {
     l2: { srcMac: src[1], dstMac: dst[1], etherType: '0x0800 (IPv4)' },
-    l3: { srcIp: src[0], dstIp: dst[0], protocol: proto, ttl: 64 - (path.length - 1) },
+    l3: { srcIp: src[0], dstIp: dst[0], protocol: proto, ttl: 64 },
     l4: { srcPort: l4[0], dstPort: l4[1], flags: l4[2] },
     payload,
   },

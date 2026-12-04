@@ -8,7 +8,7 @@ const nextId = (taken: Set<string>, prefix: string) => {
   return `${prefix}${n}`
 }
 
-/** Next free 10.0.0.x address (starting at .100) for a host or server. */
+/** Next free 10.0.0.x address (starting at .100) for a host, server or router. */
 export function nextIp(s: Scenario): string {
   const used = s.nodes.flatMap((n) => (n.ip?.startsWith('10.0.0.') ? [Number(n.ip.split('.')[3])] : []))
   return `10.0.0.${Math.max(99, ...used) + 1}`
@@ -23,7 +23,8 @@ export function addNode(s: Scenario, kind: NodeKind, x: number, y: number): { sc
     kind,
     x: Math.round(x),
     y: Math.round(y),
-    ...(kind === 'host' || kind === 'server' ? { ip: nextIp(s) } : {}),
+    // switches are layer 2 and have no address; everything else does
+    ...(kind !== 'switch' ? { ip: nextIp(s) } : {}),
   }
   return { scenario: { ...s, nodes: [...s.nodes, node] }, id }
 }

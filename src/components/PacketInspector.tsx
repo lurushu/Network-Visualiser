@@ -3,7 +3,8 @@ import { hexDump, toBytes } from '../engine/hex'
 import { useI18n } from '../i18n'
 import type { Key } from '../i18n/dict'
 import { useSimulation } from '../engine/useSimulation'
-import { lastPacket } from '../engine/simulation'
+import { arrivalAt, lastHop, lastPacket } from '../engine/simulation'
+import { ttlProfile } from '../engine/ttl'
 
 function Section({ title, rows }: { title: string; rows: [Key, string | number][] }) {
   const { t } = useI18n()
@@ -26,6 +27,12 @@ export default function PacketInspector({ selected }: { selected: string | null 
   const { t } = useI18n()
   const { scenario, time } = useSimulation()
   const pkt = scenario.packets.find((p) => p.id === selected) ?? lastPacket(scenario, time)
+
+  // TTL after each node of the path, and the last node the packet has reached at the current tick
+  const ttl = pkt ? ttlProfile(scenario, pkt) : undefined
+  let reached = -1
+  if (pkt) for (let i = 0; i <= lastHop(pkt); i++) if (arrivalAt(scenario, pkt, i) <= time) reached = i
+  const label = (id: string) => scenario.nodes.find((n) => n.id === id)?.label ?? id
 
   const rows = useMemo(() => (pkt ? hexDump(toBytes(pkt.headers)) : []), [pkt])
 
@@ -52,6 +59,21 @@ export default function PacketInspector({ selected }: { selected: string | null 
               title={t('insp.l4')}
               rows={[['f.srcPort', pkt.headers.l4.srcPort], ['f.dstPort', pkt.headers.l4.dstPort], ['f.flags', pkt.headers.l4.flags]]}
             />
+            {ttl && (
+              <section className="mb-4">
+                <h4 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.ttl')}</h4>
+                <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 font-mono text-[11px]">
+                  {pkt.path.map((id, i) => (
+                    <li key={i} className={`flex items-center gap-1 ${i > lastHop(pkt) ? 'opacity-30' : ''}`}>
+                      {i > 0 && <span className="text-muted">→</span>}
+                      <span className={`rounded border px-1.5 py-0.5 ${i === reached ? 'border-accent text-fg' : 'border-line text-muted'}`}>
+                        {label(id)} <span className={ttl[i] === 0 ? 'text-amber-400' : 'text-fg'}>{ttl[i]}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
             <section>
               <h4 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.payload')}</h4>
               <p className="rounded border border-line bg-bg p-2 font-mono text-xs">{pkt.headers.payload}</p>

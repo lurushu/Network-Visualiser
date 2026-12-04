@@ -59,7 +59,7 @@ export function buildPacket(
       hopTicks: 2,
       headers: {
         l2: { srcMac: macFromIp(src.ip), dstMac: macFromIp(dst.ip), etherType: '0x0800 (IPv4)' },
-        l3: { srcIp: src.ip, dstIp: dst.ip, protocol: req.protocol, ttl: 64 - (path.length - 1) },
+        l3: { srcIp: src.ip, dstIp: dst.ip, protocol: req.protocol, ttl: 64 },
         l4: {
           srcPort: icmp ? 0 : 49200 + n,
           dstPort: DST_PORT[req.protocol],

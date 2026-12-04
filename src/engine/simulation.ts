@@ -1,5 +1,6 @@
 import type { NetNode, PacketSpec, Scenario, SimState } from './types'
 import { placeholderScenario } from './scenarios'
+import { diagnostic } from './icmp'
 import * as topo from './topology'
 import { exportScenario, parseScenario } from './serialize'
 import { expandFlows } from './flow'
@@ -225,6 +226,14 @@ class Simulation {
     this.source = r.scenario
     this.refresh()
     return true
+  }
+  /** Run a ping or traceroute from the current tick; returns the id of its first packet or an error key. */
+  addDiagnostic = (kind: 'ping' | 'traceroute', src: string, dst: string): { id: string } | { error: string } => {
+    const r = diagnostic(this.source, kind, src, dst, Math.ceil(this.state.time))
+    if ('error' in r) return r
+    this.source = { ...this.source, packets: [...this.source.packets, ...r.packets] }
+    this.refresh()
+    return { id: r.packets[0].id }
   }
   /** Add a TCP flow starting at the current tick; returns an error key on failure. */
   addFlow = (req: Omit<FlowRequest, 'start'>): { id: string } | { error: string } => {

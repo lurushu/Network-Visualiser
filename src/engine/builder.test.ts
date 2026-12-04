@@ -20,7 +20,7 @@ describe('buildPacket', () => {
     const r = buildPacket(s, req, 'c1')
     if (!('packet' in r)) throw new Error('expected a packet')
     expect(r.packet.start).toBe(3)
-    expect(r.packet.headers.l3).toMatchObject({ srcIp: '10.0.0.12', dstIp: '93.184.216.34', ttl: 61 })
+    expect(r.packet.headers.l3).toMatchObject({ srcIp: '10.0.0.12', dstIp: '93.184.216.34', ttl: 64 }) // TTL as sent; routers lower it hop by hop (see ttl.ts)
     expect(r.packet.headers.l2.srcMac).toBe(macFromIp('10.0.0.12'))
     expect(r.packet.headers.l4).toMatchObject({ dstPort: 80, flags: 'SYN' })
   })

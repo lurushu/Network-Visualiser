@@ -97,7 +97,7 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
       id, path: p, start, hopTicks: 2, lossExempt: true,
       headers: {
         l2: { srcMac: macFromIp(a.ip!), dstMac: macFromIp(b.ip!), etherType: '0x0800 (IPv4)' },
-        l3: { srcIp: a.ip!, dstIp: b.ip!, protocol: 'TCP', ttl: 64 - (p.length - 1) },
+        l3: { srcIp: a.ip!, dstIp: b.ip!, protocol: 'TCP', ttl: 64 },
         l4: { srcPort: fwd ? 49300 + fi : 80, dstPort: fwd ? 80 : 49300 + fi, flags },
         payload,
       },

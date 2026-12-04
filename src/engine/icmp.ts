@@ -94,3 +94,31 @@ export function ttlLoop(s: Scenario, src: string, cycle: string[], dstIp: string
   const reply = back && timeExceeded(s, `${id}-reply`, [...back].reverse(), travel(s, path, start), srcIp)
   return reply ? [packet, reply] : [packet]
 }
+
+/** Echo request plus the destination's echo reply. */
+export function ping(s: Scenario, src: string, dst: string, start: number, id: string): PacketSpec[] {
+  const path = shortestPath(s, src, dst)
+  const srcIp = ipOf(s, src), dstIp = ipOf(s, dst)
+  if (!path || !srcIp || !dstIp) return []
+  return [
+    icmp(id, path, start, srcIp, dstIp, 64, 'echo', 'ping'),
+    icmp(`${id}-reply`, [...path].reverse(), travel(s, path, start), dstIp, srcIp, 64, 'echo-reply', 'ping reply'),
+  ]
+}
+
+export type DiagnosticError = 'err.same' | 'err.noIp' | 'err.noRoute'
+
+/** A ping or traceroute requested from the UI; returns an error key when it cannot run. */
+export function diagnostic(
+  s: Scenario, kind: 'ping' | 'traceroute', src: string, dst: string, start: number,
+): { packets: PacketSpec[] } | { error: DiagnosticError } {
+  if (src === dst) return { error: 'err.same' }
+  if (!ipOf(s, src) || !ipOf(s, dst)) return { error: 'err.noIp' }
+  if (!shortestPath(s, src, dst)) return { error: 'err.noRoute' }
+  // ids must not clash with earlier runs: ping1, ping2, … and tr1.1, tr2.1, …
+  const ids = s.packets.map((p) => p.id)
+  const next = (re: RegExp) => 1 + Math.max(0, ...ids.map((id) => Number(re.exec(id)?.[1] ?? 0)))
+  return kind === 'ping'
+    ? { packets: ping(s, src, dst, start, `ping${next(/^ping(\d+)/)}`) }
+    : { packets: traceroute(s, src, dst, start, `tr${next(/^tr(\d+)\./)}.`) }
+}
