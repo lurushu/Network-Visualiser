@@ -12,6 +12,7 @@ describe('macTable', () => {
   })
   it('learns every host over time', () => {
     const macs = macTable(s, 'sw', 100).map((e) => e.port).sort()
-    expect(macs).toEqual(['pc1', 'pc2', 'rt'] // the server's MAC is learned behind the router port)
+    // the server's MAC is learned behind the router port
+    expect(macs).toEqual(['pc1', 'pc2', 'rt'])
   })
 })
