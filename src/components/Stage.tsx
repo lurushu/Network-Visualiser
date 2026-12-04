@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import EventLog from './EventLog'
 import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
-import { protocolColor, visiblePackets } from '../engine/simulation'
+import { protocolColor, sim, visiblePackets } from '../engine/simulation'
 
 interface View { x: number; y: number; k: number }
 
@@ -12,19 +12,23 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
   const ref = useRef<SVGSVGElement>(null)
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
   const drag = useRef<{ x: number; y: number } | null>(null)
+  const dragNode = useRef<string | null>(null)
+
+  const nodesRef = useRef(scenario.nodes)
+  nodesRef.current = scenario.nodes
 
   const fit = useCallback(() => {
     const el = ref.current
     if (!el) return
     const { width, height } = el.getBoundingClientRect()
-    const xs = scenario.nodes.map((n) => n.x)
-    const ys = scenario.nodes.map((n) => n.y)
+    const xs = nodesRef.current.map((n) => n.x)
+    const ys = nodesRef.current.map((n) => n.y)
     const pad = 100
     const minX = Math.min(...xs) - pad, maxX = Math.max(...xs) + pad
     const minY = Math.min(...ys) - pad, maxY = Math.max(...ys) + pad
     const k = Math.min(width / (maxX - minX), height / (maxY - minY))
     setView({ k, x: (width - (maxX - minX) * k) / 2 - minX * k, y: (height - (maxY - minY) * k) / 2 - minY * k })
-  }, [scenario])
+  }, [scenario.id])
 
   useEffect(() => {
     fit()
@@ -59,13 +63,21 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
         onPointerMove={(e) => {
+          if (dragNode.current) {
+            const r = ref.current!.getBoundingClientRect()
+            sim.moveNode(dragNode.current, (e.clientX - r.left - view.x) / view.k, (e.clientY - r.top - view.y) / view.k)
+            return
+          }
           const d = drag.current
           if (!d) return
           const dx = e.clientX - d.x, dy = e.clientY - d.y
           drag.current = { x: e.clientX, y: e.clientY }
           setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }))
         }}
-        onPointerUp={() => (drag.current = null)}
+        onPointerUp={() => {
+          drag.current = null
+          dragNode.current = null
+        }}
         onClick={(e) => e.target === e.currentTarget && onSelect(null)}
       >
         <defs>
@@ -80,7 +92,16 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
             return <line key={l.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#3a3a42" strokeWidth={2} />
           })}
           {scenario.nodes.map((n) => (
-            <g key={n.id} transform={`translate(${n.x} ${n.y})`}>
+            <g
+              key={n.id}
+              transform={`translate(${n.x} ${n.y})`}
+              className="cursor-move"
+              onPointerDown={(e) => {
+                e.stopPropagation()
+                dragNode.current = n.id
+                ref.current!.setPointerCapture(e.pointerId)
+              }}
+            >
               <rect x={-32} y={-22} width={64} height={44} rx={8} fill="#17171a" stroke="#4a4a54" />
               <text y={-2} textAnchor="middle" fill="#ededef" fontSize={12} fontWeight={600}>{n.label}</text>
               <text y={13} textAnchor="middle" fill="#8b8b93" fontSize={9} fontFamily="monospace">{n.ip ?? n.kind}</text>

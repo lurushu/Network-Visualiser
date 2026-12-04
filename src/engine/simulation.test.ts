@@ -54,3 +54,13 @@ describe('eventsOf', () => {
     expect(ev.map((e) => e.tick)).toEqual([...ev.map((e) => e.tick)].sort((a, b) => a - b))
   })
 })
+
+describe('moveNode', () => {
+  it('moves a node without mutating the original scenario', () => {
+    const before = sim.getSnapshot().scenario
+    sim.moveNode('sw', 1, 2)
+    const n = sim.getSnapshot().scenario.nodes.find((x) => x.id === 'sw')
+    expect(n).toMatchObject({ x: 1, y: 2 })
+    expect(before.nodes.find((x) => x.id === 'sw')?.x).toBe(340)
+  })
+})

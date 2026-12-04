@@ -141,6 +141,13 @@ class Simulation {
     this.stopLoop()
     this.set({ time: Math.min(this.state.duration, Math.max(0, t)), playing: false })
   }
+  /** Reposition a node; packets follow because positions derive from the scenario. */
+  moveNode = (id: string, x: number, y: number) => {
+    const { scenario } = this.state
+    this.set({
+      scenario: { ...scenario, nodes: scenario.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) },
+    })
+  }
   setSpeed = (speed: number) => this.set({ speed })
   loadScenario = (scenario: Scenario) => {
     this.stopLoop()
