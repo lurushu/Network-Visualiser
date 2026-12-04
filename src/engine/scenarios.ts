@@ -181,6 +181,19 @@ export const bottleneckScenario: Scenario = {
   flows: [{ id: 'b', src: 'pc1', dst: 'srv', segments: 40, window: 24, start: 0, congestion: true }],
 }
 
+export const sharedScenario: Scenario = {
+  id: 'shared',
+  nameKey: 'scenario.shared.name',
+  descKey: 'scenario.shared.desc',
+  nodes: lan,
+  links: lanLinks.map((l) => (l.id === 'l3' ? { ...l, serviceTicks: 3, queueLimit: 8 } : l)),
+  packets: [],
+  flows: [
+    { id: 'a', src: 'pc1', dst: 'srv', segments: 40, window: 20, start: 0, congestion: true },
+    { id: 'b', src: 'pc2', dst: 'srv', segments: 40, window: 20, start: 12, congestion: true },
+  ],
+}
+
 const fwd = ['pc1', 'sw', 'rt', 'srv']
 const back = [...fwd].reverse()
 
@@ -203,4 +216,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario]

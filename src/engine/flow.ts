@@ -8,10 +8,28 @@ export const DEFAULT_QUEUE = 8
 export const MAX_TX = 4 // original transmission + 3 retransmissions
 
 type Ev =
+  | { tick: number; kind: 'start' }
   | { tick: number; kind: 'data'; seq: number }
   | { tick: number; kind: 'ack'; ack: number }
   | { tick: number; kind: 'timeout'; seq: number; tx: number }
-const ORDER = { data: 0, ack: 1, timeout: 2 } as const
+const ORDER = { start: 0, data: 1, ack: 2, timeout: 3 } as const
+
+/** An event of flow number `fi`; all flows share one event loop (and therefore the bottleneck queues). */
+type Tagged = Ev & { fi: number }
+
+interface Ctx {
+  s: Scenario
+  seed: number
+  /** packets accepted by each bottleneck link: when they arrived and when they finish transmission */
+  queues: Map<string, { arr: number; dep: number }[]>
+  events: Tagged[]
+}
+
+interface FlowRun {
+  packets: PacketSpec[]
+  trace: FlowTrace
+  handle: (e: Ev) => void
+}
 
 /** Round-trip time of the flow's path in ticks (no queueing). */
 export function pathRtt(s: Scenario, path: string[]): number {
@@ -20,13 +38,16 @@ export function pathRtt(s: Scenario, path: string[]): number {
 }
 
 /**
- * Event-driven simulation of one bulk TCP transfer, returned as packets.
+ * Event-driven simulation of bulk TCP transfers, returned as packets.
  *
  * Handshake (lossless) -> sender keeps up to `window` unacknowledged segments in flight.
  * The receiver answers every data segment with a cumulative ACK (next expected seq), so
  * out-of-order arrivals produce duplicate ACKs. The sender slides its window on new ACKs,
  * fast-retransmits after 3 duplicate ACKs and retransmits on RTO. Link loss is the same
  * seeded loss as everywhere else, applied to data and ACKs alike.
+ *
+ * All flows run in one shared event loop, so flows crossing the same bottleneck link
+ * fill the same queue and see each other's delay and drops.
  *
  * Every returned packet is `lossExempt` with its fate (`dropAtHop`) already decided,
  * so resolveLoss leaves it alone.
@@ -37,11 +58,28 @@ export function simulateFlow(s: Scenario, f: FlowSpec, seed: number): PacketSpec
 
 /** Like simulateFlow, but also returns the congestion-window trace (empty without congestion control). */
 export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { packets: PacketSpec[]; trace: FlowTrace } {
+  return simulateFlows(s, [f], seed)[0]
+}
+
+/** Simulate several flows together; results are in the order of `flows`. */
+export function simulateFlows(s: Scenario, flows: FlowSpec[], seed: number): { packets: PacketSpec[]; trace: FlowTrace }[] {
+  const ctx: Ctx = { s, seed, queues: new Map(), events: [] }
+  const runs = flows.map((f, fi) => setupFlow(ctx, f, fi))
+  for (let guard = 0; ctx.events.length && guard < 20000 * Math.max(1, flows.length); guard++) {
+    ctx.events.sort((a, b) => a.tick - b.tick || ORDER[a.kind] - ORDER[b.kind] || a.fi - b.fi)
+    const e = ctx.events.shift()!
+    runs[e.fi]?.handle(e)
+  }
+  return flows.map((f, i) => runs[i] ?? { packets: [], trace: { flowId: f.id, points: [] } })
+}
+
+/** Handshake and state of one flow; its data phase starts with a 'start' event on the shared loop. */
+function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
+  const { s, seed, queues, events } = ctx
   const path = shortestPath(s, f.src, f.dst)
   const src = s.nodes.find((n) => n.id === f.src)
   const dst = s.nodes.find((n) => n.id === f.dst)
-  const empty = { packets: [] as PacketSpec[], trace: { flowId: f.id, points: [] as CwndPoint[] } }
-  if (!path || path.length < 2 || !src?.ip || !dst?.ip) return empty
+  if (!path || path.length < 2 || !src?.ip || !dst?.ip) return undefined
   const back = [...path].reverse()
   const linkOf = (a: string, b: string) => s.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))
   // a full queue adds up to serviceTicks x queueLimit of delay per bottleneck; leave room for it in the RTO
@@ -51,7 +89,6 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
   }, 0)
   const rto = f.rto ?? Math.ceil(2.5 * (pathRtt(s, path) + queueDelay))
   const packets: PacketSpec[] = []
-  const events: Ev[] = []
 
   const make = (id: string, p: string[], start: number, fwd: boolean, flags: string, payload: string): PacketSpec => {
     const [a, b] = fwd ? [src, dst] : [dst, src]
@@ -60,14 +97,11 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
       headers: {
         l2: { srcMac: macFromIp(a.ip!), dstMac: macFromIp(b.ip!), etherType: '0x0800 (IPv4)' },
         l3: { srcIp: a.ip!, dstIp: b.ip!, protocol: 'TCP', ttl: 64 - (p.length - 1) },
-        l4: { srcPort: fwd ? 49300 : 80, dstPort: fwd ? 80 : 49300, flags },
+        l4: { srcPort: fwd ? 49300 + fi : 80, dstPort: fwd ? 80 : 49300 + fi, flags },
         payload,
       },
     }
   }
-  // packets accepted by each bottleneck link: when they arrived and when they finish transmission
-  const queues = new Map<string, { arr: number; dep: number }[]>()
-
   /**
    * Register a packet and decide its fate: queueing on bottleneck links (delay or tail drop),
    * then seeded random loss. Returns its arrival tick, or undefined if it is lost.
@@ -122,8 +156,8 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
     const id = k === 0 ? `${f.id}-seg${seq}` : `${f.id}-seg${seq}-r${k}`
     const note = why === 'fast' ? ' (fast retransmit)' : k === 0 ? '' : ` (retransmission #${k})`
     const at = launch(make(id, path, t, true, 'PSH, ACK', `seq=${seq}/${f.segments}${note}`))
-    if (at !== undefined) events.push({ tick: at, kind: 'data', seq })
-    events.push({ tick: t + rto, kind: 'timeout', seq, tx: k })
+    if (at !== undefined) events.push({ fi, tick: at, kind: 'data', seq })
+    events.push({ fi, tick: t + rto, kind: 'timeout', seq, tx: k })
   }
   // congestion control (Reno-like): slow start below ssthresh, then +1 segment per RTT
   const trace: CwndPoint[] = []
@@ -141,15 +175,16 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
     const p = make(`${f.id}-ack${++acks}`, back, now, false, 'ACK', `ack=${a}${a === lastAck ? ' (dup)' : ''}`)
     lastAck = a
     const at = launch(p)
-    if (at !== undefined) events.push({ tick: at, kind: 'ack', ack: a })
+    if (at !== undefined) events.push({ fi, tick: at, kind: 'ack', ack: a })
   }
 
-  mark(synackAt + 1)
-  pump(synackAt + 1)
-  for (let guard = 0; events.length && guard < 20000; guard++) {
-    events.sort((a, b) => a.tick - b.tick || ORDER[a.kind] - ORDER[b.kind])
-    const e = events.shift()!
-    if (e.kind === 'data') {
+  events.push({ fi, tick: synackAt + 1, kind: 'start' })
+
+  const handle = (e: Ev) => {
+    if (e.kind === 'start') {
+      mark(e.tick)
+      pump(e.tick)
+    } else if (e.kind === 'data') {
       buffered.add(e.seq)
       while (buffered.has(expected)) buffered.delete(expected++)
       sendAck(expected, e.tick)
@@ -183,13 +218,13 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
       send(e.seq, e.tick, 'rto') // RTO fired and this was the latest transmission of an unacked segment
     }
   }
-  return { packets, trace: { flowId: f.id, points: trace } }
+  return { packets, trace: { flowId: f.id, points: trace }, handle }
 }
 
 /** Expand every flow of the scenario into packets (appended after the authored ones). */
 export function expandFlows(s: Scenario, seed: number): Scenario {
   if (!s.flows?.length) return s
-  const runs = s.flows.map((f) => simulateFlowDetailed(s, f, seed))
+  const runs = simulateFlows(s, s.flows, seed)
   return {
     ...s,
     packets: [...s.packets, ...runs.flatMap((r) => r.packets)],

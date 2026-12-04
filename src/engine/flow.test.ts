@@ -221,3 +221,55 @@ describe('one collapse per loss episode', () => {
     }
   })
 })
+
+import { simulateFlows } from './flow'
+import { queueDepth } from './queue'
+import { sharedScenario as shared } from './scenarios'
+
+describe('flows sharing a bottleneck', () => {
+  const s: Scenario = { ...shared, packets: [] }
+  const [fa, fb] = shared.flows!
+  const link = s.links.find((l) => l.id === 'l3')!
+
+  it('runs all flows in one deterministic loop', () => {
+    const run = () => JSON.stringify(simulateFlows(s, [fa, fb], 1))
+    expect(run()).toBe(run())
+    expect(simulateFlows(s, [fa, fb], 1)).toHaveLength(2)
+  })
+  it('gives every flow its own ids, ports and trace', () => {
+    const [ra, rb] = simulateFlows(s, [fa, fb], 1)
+    expect(ra.packets.every((p) => p.id.startsWith('a-'))).toBe(true)
+    expect(rb.packets.every((p) => p.id.startsWith('b-'))).toBe(true)
+    expect(ra.packets[0].headers.l4.srcPort).toBe(49300)
+    expect(rb.packets[0].headers.l4.srcPort).toBe(49301)
+    expect(ra.trace.flowId).toBe('a')
+    expect(rb.trace.flowId).toBe('b')
+    expect(rb.packets[0].start).toBe(12) // second flow starts later
+  })
+  it('lets one flow slow the other down through the shared queue', () => {
+    const alone = simulateFlows(s, [fa], 1)[0]
+    const together = simulateFlows(s, [fa, fb], 1)[0]
+    expect(JSON.stringify(together.packets)).not.toBe(JSON.stringify(alone.packets))
+    // when the last delivered data segment arrives: the competitor must make a finish later
+    const finish = (r: typeof alone) =>
+      durationOfScenario({ ...s, packets: r.packets.filter((p) => /-seg\d+/.test(p.id) && p.dropAtHop === undefined) })
+    expect(finish(together)).toBeGreaterThan(finish(alone))
+  })
+  it('keeps the combined queue within its limit', () => {
+    const expanded = expandFlows(shared, 1)
+    const depths = Array.from({ length: durationOfScenario(expanded) * 2 }, (_, i) => queueDepth(expanded, link, i / 2))
+    expect(Math.max(...depths)).toBe(link.queueLimit)
+    expect(depths.every((d) => d <= link.queueLimit!)).toBe(true)
+  })
+  it('would overflow the limit if each flow had a private queue (proves the sharing)', () => {
+    const [a, b] = [simulateFlows(s, [fa], 1)[0], simulateFlows(s, [fb], 1)[0]]
+    const merged: Scenario = { ...s, packets: [...a.packets, ...b.packets] }
+    const depths = Array.from({ length: durationOfScenario(merged) * 2 }, (_, i) => queueDepth(merged, link, i / 2))
+    expect(Math.max(...depths)).toBeGreaterThan(link.queueLimit!)
+  })
+  it('traces both flows on the expanded scenario', () => {
+    expect(expandFlows(shared, 1).traces?.map((t) => t.flowId)).toEqual(['a', 'b'])
+  })
+})
+
+import { durationOf as durationOfScenario } from './simulation'
