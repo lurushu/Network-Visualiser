@@ -7,6 +7,7 @@ import FlowStatsTable from './FlowStatsTable'
 import FlowBuilder from './FlowBuilder'
 import ScenarioIO from './ScenarioIO'
 import PacketBuilder from './PacketBuilder'
+import { confirmDiscard } from './guard'
 import { inModule, moduleById } from '../modules'
 import PacketInspector from './PacketInspector'
 
@@ -85,7 +86,10 @@ export default function ControlPanel({ selected, onSelect, module }: { selected:
             {scenarios.filter((s) => inModule(moduleById(module), s.id, known)).map((s) => (
               <li key={s.id}>
                 <button
-                  onClick={() => sim.loadScenario(s)}
+                  onClick={() => {
+                    if (!confirmDiscard(t('warn.discard'))) return // also when re-opening the current one: that discards edits too
+                    sim.loadScenario(s)
+                  }}
                   className={`w-full rounded-md border p-2 text-left ${
                     s.id === scenario.id ? 'border-[#3a3a42] bg-raised' : 'border-line hover:bg-raised'
                   }`}

@@ -1,27 +1,40 @@
 import { useEffect, useState } from 'react'
+import { confirmDiscard } from './components/guard'
+import { useI18n } from './i18n'
 import Sidebar from './components/Sidebar'
 import Stage from './components/Stage'
 import ControlPanel from './components/ControlPanel'
 import { sim } from './engine/simulation'
 import { scenarios } from './engine/scenarios'
-import { inModule, moduleById } from './modules'
+import { inModule, loadModule, moduleById, saveModule } from './modules'
 
 export default function App() {
   const [selected, setSelected] = useState<string | null>(null)
-  const [module, setModule] = useState('overview')
+  const { t } = useI18n()
+  const [module, setModule] = useState(loadModule)
 
   // entering a module shows one of its scenarios; stay on the current one if it already belongs there
   const openModule = (id: string) => {
-    setModule(id)
     const m = moduleById(id)
     const current = sim.getSnapshot().scenario.id
     const known = scenarios.map((s) => s.id)
     if (!inModule(m, current, known)) {
       const first = scenarios.find((s) => inModule(m, s.id, known))
-      if (first) sim.loadScenario(first)
-      setSelected(null)
+      if (first) {
+        if (!confirmDiscard(t('warn.discard'))) return // stay where we are, module unchanged
+        sim.loadScenario(first)
+        setSelected(null)
+      }
     }
+    setModule(id)
+    saveModule(id)
   }
+
+  // restore the remembered module on first load (nothing can be edited yet, so no confirmation)
+  useEffect(() => {
+    openModule(module)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

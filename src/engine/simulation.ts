@@ -115,7 +115,12 @@ class Simulation {
     this.baseNodes = scenario.nodes
     this.source = withSavedPositions(scenario)
     const prepared = resolve(this.source, 1)
-    this.state = { time: 0, playing: false, speed: 1, seed: 1, scenario: prepared, duration: durationOf(prepared) }
+    this.state = { time: 0, playing: false, speed: 1, seed: 1, dirty: false, scenario: prepared, duration: durationOf(prepared) }
+  }
+
+  /** A change the user made to the scenario itself (as opposed to layout or playback): marks it unsaved. */
+  private edit() {
+    this.refresh({ dirty: true })
   }
 
   /** Recompute the simulated scenario from `source` (seeded loss + retransmits). */
@@ -210,21 +215,21 @@ class Simulation {
     const r = buildPacket(this.source, { ...req, start: Math.ceil(time) }, id)
     if ('error' in r) return r
     this.source = { ...this.source, packets: [...this.source.packets, r.packet] }
-    this.refresh()
+    this.edit()
     return { id }
   }
   /** Topology editing: all of these change the authored scenario and rebuild the timeline. */
   addNode = (kind: NetNode['kind'], x: number, y: number) => {
     const r = topo.addNode(this.source, kind, x, y)
     this.source = r.scenario
-    this.refresh()
+    this.edit()
     return r.id
   }
   addLink = (a: string, b: string) => {
     const r = topo.addLink(this.source, a, b)
     if (!r) return false
     this.source = r.scenario
-    this.refresh()
+    this.edit()
     return true
   }
   /** Run a ping or traceroute from the current tick; returns the id of its first packet or an error key. */
@@ -232,7 +237,7 @@ class Simulation {
     const r = diagnostic(this.source, kind, src, dst, Math.ceil(this.state.time))
     if ('error' in r) return r
     this.source = { ...this.source, packets: [...this.source.packets, ...r.packets] }
-    this.refresh()
+    this.edit()
     return { id: r.packets[0].id }
   }
   /** Add a TCP flow starting at the current tick; returns an error key on failure. */
@@ -242,43 +247,46 @@ class Simulation {
     const r = buildFlow(this.source, { ...req, start: Math.ceil(this.state.time) }, id)
     if ('error' in r) return r
     this.source = { ...this.source, flows: [...flows, r.flow] }
-    this.refresh()
+    this.edit()
     return { id }
   }
   removeFlow = (id: string) => {
     this.source = { ...this.source, flows: this.source.flows?.filter((f) => f.id !== id) }
-    this.refresh()
+    this.edit()
   }
   renameNode = (id: string, label: string) => {
     this.source = topo.setNodeLabel(this.source, id, label)
-    this.refresh()
+    this.edit()
   }
   setLink = (id: string, props: topo.LinkProps) => {
     this.source = topo.setLinkProps(this.source, id, props)
-    this.refresh()
+    this.edit()
   }
   removeNode = (id: string) => {
     this.source = topo.removeNode(this.source, id)
-    this.refresh()
+    this.edit()
   }
   removeLink = (id: string) => {
     this.source = topo.removeLink(this.source, id)
-    this.refresh()
+    this.edit()
   }
   setSpeed = (speed: number) => this.set({ speed })
   loadScenario = (scenario: Scenario) => {
     this.stopLoop()
     this.baseNodes = scenario.nodes
     this.source = withSavedPositions(scenario)
-    this.refresh({ time: 0, playing: false })
+    this.refresh({ time: 0, playing: false, dirty: false })
   }
   /** Pick a new random seed and replay the current scenario with different losses. */
   reseed = () => {
     this.stopLoop()
     this.refresh({ seed: Math.floor(Math.random() * 1e6), time: 0, playing: false })
   }
-  /** The current authored scenario as JSON text (see serialize.ts). */
-  exportJson = (name: string) => exportScenario(this.source, name)
+  /** The current authored scenario as JSON text (see serialize.ts). Counts as saving: clears `dirty`. */
+  exportJson = (name: string) => {
+    this.set({ dirty: false }) // what was exported is safe, nothing to warn about
+    return exportScenario(this.source, name)
+  }
   /** Load a scenario from JSON text; returns an English error message on invalid input. */
   importJson = (text: string): { error: string } | { ok: true } => {
     const r = parseScenario(text)

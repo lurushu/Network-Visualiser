@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
 import { sim } from '../engine/simulation'
+import { confirmDiscard } from './guard'
 
 const btn =
   'flex-1 rounded-md border border-line bg-raised px-3 py-1.5 text-xs font-medium text-fg hover:border-[#3a3a42]'
@@ -23,6 +24,7 @@ export default function ScenarioIO() {
   }
 
   const upload = async (file: File) => {
+    if (!confirmDiscard(t('warn.discard'))) return
     const r = sim.importJson(await file.text())
     setError('error' in r ? r.error : null)
   }

@@ -114,4 +114,6 @@ export interface SimState {
   duration: number
   /** seed for random link loss; same seed = same losses */
   seed: number
+  /** the scenario was edited (nodes, links, packets, flows, properties) since it was loaded or exported */
+  dirty: boolean
 }

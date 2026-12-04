@@ -31,7 +31,7 @@ npm run build    # tsc -b && vite build  ->  dist/
 
 ## Hazır senaryolar
 
-Sol menüdeki modül, sağ paneldeki senaryo listesini süzer ve seçilince o modülün ilk senaryosunu yükler (mevcut senaryo zaten oradaysa değişmez; kaydedilmemiş düzenlemeler senaryo değişince kaybolur, içe aktarılan senaryolar her modülde görünür). Modül tanımları `src/modules.ts` içindedir.
+Sol menüdeki modül, sağ paneldeki senaryo listesini süzer ve seçilince o modülün ilk senaryosunu yükler (mevcut senaryo zaten oradaysa değişmez; içe aktarılan senaryolar her modülde görünür). Seçili modül `localStorage`'da hatırlanır. Senaryoda düğüm/bağlantı/paket/akış/özellik düzenlemesi yapıldıysa, başka bir senaryoya geçmeden veya JSON içe aktarmadan önce onay istenir; "JSON dışa aktar" düzenlemeyi kaydedilmiş sayar. Modül tanımları `src/modules.ts` içindedir.
 
 Temel LAN → Web · ARP çözümleme · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz · UDP ve TCP · Traceroute · Yönlendirme döngüsü
 
