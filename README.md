@@ -94,16 +94,26 @@ yazılmış senaryo ──► resolveLoss (tohumlu bağlantı kaybı + TCP yenid
 ```
 src/engine/      simülasyon motoru (React'ten bağımsız, vitest ile test edilir)
   simulation.ts  ortak zaman çizelgesi, oynatma, olaylar, düzenleme işlemleri
-  flow.ts        olay güdümlü TCP akışı (pencere, ACK, cwnd, kuyruk)
+  scenarios.ts   hazır senaryolar (ARP, DHCP, NAT, DNS, TCP, TLS, RIP, traceroute...)
+  flow.ts        olay güdümlü TCP/UDP akışı (pencere, ACK, cwnd, kuyruk, FIN kapanışı)
+  flowstats.ts   akış başına sayaçlar (gönderilen/alınan/kayıp/tekrar/bitiş)
+  queue.ts       darboğaz bağlantı kuyruğu (canlı doluluk)
   loss.ts        tohumlu kayıp + yeniden gönderim
   tcp.ts         TCP durum makinesi
-  tables.ts      MAC öğrenme, en uzun önek eşleşmesi
-  topology.ts    düğüm/bağlantı ekleme, silme, özellik düzenleme
+  tables.ts      MAC öğrenme, en uzun önek eşleşmesi, NAT ve RIP tabloları (zamana göre türetilir)
+  rip.ts         RIP güncellemelerinin üretimi (saf; simulation.ts'i içe aktarmaz)
+  icmp.ts        ping, traceroute, yönlendirme döngüsü (aynı nedenle saf)
+  ttl.ts         hop başına TTL
+  topology.ts    düğüm/bağlantı ekleme, silme, özellik düzenleme, boş yer bulma
   builder.ts     özel paket ve akış oluşturma, en kısa yol
   serialize.ts   senaryo JSON dışa/içe aktarma ve doğrulama
   layout.ts      düğüm konumlarının kalıcılığı
+  hex.ts         sadeleştirilmiş hex görünümü
 src/components/  sahne, kontrol paneli, inceleyici ve diğer arayüz parçaları
+src/modules.ts   sol menüdeki modüller ve senaryo dilimleri
+src/shortcuts.ts klavye kısayollarının saf eşlemesi
 src/i18n/        TR/EN sözlüğü (tüm arayüz metinleri buradan gelir)
+e2e/             Playwright testleri (duman, özellik, erişilebilirlik)
 ```
 
 ## Dağıtım
