@@ -1,5 +1,12 @@
 export type NodeKind = 'host' | 'switch' | 'router' | 'server'
 
+export interface Route {
+  /** CIDR, e.g. 10.0.0.0/24 */
+  prefix: string
+  /** next-hop node id */
+  via: string
+}
+
 export interface NetNode {
   id: string
   label: string
@@ -7,6 +14,7 @@ export interface NetNode {
   x: number
   y: number
   ip?: string
+  routes?: Route[]
 }
 
 export interface NetLink {

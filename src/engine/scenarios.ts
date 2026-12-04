@@ -34,7 +34,14 @@ export const placeholderScenario: Scenario = {
     { id: 'pc1', label: 'PC-1', kind: 'host', x: 120, y: 120, ip: A[0] },
     { id: 'pc2', label: 'PC-2', kind: 'host', x: 120, y: 340, ip: B[0] },
     { id: 'sw', label: 'Switch', kind: 'switch', x: 340, y: 230 },
-    { id: 'rt', label: 'Router', kind: 'router', x: 560, y: 230 },
+    {
+      id: 'rt', label: 'Router', kind: 'router', x: 560, y: 230,
+      routes: [
+        { prefix: '10.0.0.0/24', via: 'sw' },
+        { prefix: '93.184.216.0/24', via: 'srv' },
+        { prefix: '0.0.0.0/0', via: 'srv' },
+      ],
+    },
     { id: 'srv', label: 'Web', kind: 'server', x: 780, y: 230, ip: S[0] },
   ],
   links: [
