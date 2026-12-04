@@ -64,7 +64,7 @@ export default function SwitchTables() {
                 <tr key={r.prefix}>
                   <td className="pr-3">{r.prefix}</td>
                   <td className="pr-3 text-fg">m{r.metric}</td>
-                  <td className="text-accent">{r.via === 'direct' ? 'direct' : `→ ${r.via}`}</td>
+                  <td className="text-accent">{r.via === 'direct' ? t('table.direct') : `→ ${r.via}`}</td>
                 </tr>
               ))}
             </tbody>
