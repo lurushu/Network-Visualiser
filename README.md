@@ -17,7 +17,7 @@ npm run build    # tsc -b && vite build  ->  dist/
 
 | Bölüm | İçerik |
 |---|---|
-| Sol | Modül menüsü, TR/EN geçişi, klavye kısayolları |
+| Sol | Modül menüsü (Genel Bakış, TCP ve Taşıma, DNS ve ARP, Yönlendirme ve ICMP: her biri senaryo kütüphanesinin tematik bir dilimi), TR/EN geçişi, klavye kısayolları |
 | Orta | SVG ağ haritası: yakınlaştırma/kaydırma, "Sığdır", düğüm sürükleme, olay günlüğü, switch MAC ve router yönlendirme tabloları, cwnd grafiği, darboğaz bağlantılarda canlı kuyruk göstergesi |
 | Sağ | Oynat/Duraklat, adım, sıfırla, hız (0.25x–4x), zaman kaydırıcısı, senaryolar, akış istatistikleri (alınan/giden/kayıp/tekrar/bitiş), paket/akış oluşturucu, JSON içe/dışa aktarma, Paket İnceleyici |
 
@@ -30,6 +30,8 @@ npm run build    # tsc -b && vite build  ->  dist/
 **Topoloji düzenleme:** sahnede "Topolojiyi düzenle" ile düğüm (host, switch, router, sunucu) ekleyin, bağlayın, silin. Seçili düğümün adı ile seçili bağlantının gecikme, kayıp yüzdesi, hizmet süresi ve kuyruk sınırı özellik panelinden değiştirilir. Düğüm konumları senaryo başına `localStorage`'a kaydedilir; topoloji değişiklikleri kaydedilmez, kalıcı olması için JSON'a aktarın.
 
 ## Hazır senaryolar
+
+Sol menüdeki modül, sağ paneldeki senaryo listesini süzer ve seçilince o modülün ilk senaryosunu yükler (mevcut senaryo zaten oradaysa değişmez; kaydedilmemiş düzenlemeler senaryo değişince kaybolur, içe aktarılan senaryolar her modülde görünür). Modül tanımları `src/modules.ts` içindedir.
 
 Temel LAN → Web · ARP çözümleme · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz · UDP ve TCP · Traceroute · Yönlendirme döngüsü
 

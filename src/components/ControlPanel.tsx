@@ -7,15 +7,17 @@ import FlowStatsTable from './FlowStatsTable'
 import FlowBuilder from './FlowBuilder'
 import ScenarioIO from './ScenarioIO'
 import PacketBuilder from './PacketBuilder'
+import { inModule, moduleById } from '../modules'
 import PacketInspector from './PacketInspector'
 
 const btn =
   'rounded-md border border-line bg-raised px-3 py-1.5 text-xs font-medium text-fg hover:border-[#3a3a42] disabled:opacity-40'
 
-export default function ControlPanel({ selected, onSelect }: { selected: string | null; onSelect: (id: string) => void }) {
+export default function ControlPanel({ selected, onSelect, module }: { selected: string | null; onSelect: (id: string) => void; module: string }) {
   const { t } = useI18n()
   const { playing, speed, time, duration, scenario, seed } = useSimulation()
   const lossy = scenario.links.some((l) => l.loss)
+  const known = scenarios.map((s) => s.id)
   return (
     <aside className="flex min-h-0 flex-col border-l border-line bg-panel">
       <div className="flex flex-col gap-5 p-4">
@@ -80,7 +82,7 @@ export default function ControlPanel({ selected, onSelect }: { selected: string 
                 </div>
               </li>
             )}
-            {scenarios.map((s) => (
+            {scenarios.filter((s) => inModule(moduleById(module), s.id, known)).map((s) => (
               <li key={s.id}>
                 <button
                   onClick={() => sim.loadScenario(s)}
