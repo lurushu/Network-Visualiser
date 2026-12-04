@@ -32,6 +32,8 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
   const [tool, setTool] = useState<Tool>('select')
   const [sel, setSel] = useState<Sel>(null)
   const [linkFrom, setLinkFrom] = useState<string | null>(null)
+  // tables and the cwnd chart are only open by default where the stage is wide enough not to hide the network
+  const [showInfo, setShowInfo] = useState(() => typeof window !== 'undefined' && (window.matchMedia?.('(min-width: 1280px)').matches ?? true))
 
   const leaveEdit = () => {
     setEdit(false)
@@ -126,7 +128,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
   const drops = eventsOf(scenario).filter((e) => e.kind === 'drop' && time >= e.tick && time < e.tick + 4)
 
   return (
-    <main className="relative min-w-0 overflow-hidden bg-bg">
+    <main className="relative h-[60vh] min-h-[320px] min-w-0 overflow-hidden bg-bg md:h-auto md:min-h-0">
       <svg
         ref={ref}
         className="size-full cursor-grab touch-none select-none active:cursor-grabbing"
@@ -225,6 +227,20 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
               key={n.id}
               transform={`translate(${n.x} ${n.y})`}
               className="cursor-move"
+              {...(edit
+                ? {
+                    tabIndex: 0,
+                    role: 'button',
+                    'aria-label': n.label,
+                    onKeyDown: (e: React.KeyboardEvent) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        nodeClick(n.id)
+                      }
+                    },
+                  }
+                : {})}
               onPointerDown={(e) => {
                 e.stopPropagation()
                 dragNode.current = n.id
@@ -265,7 +281,17 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
               stroke={selected === p.spec.id ? '#fff' : '#0a0a0b'}
               strokeWidth={2}
               className="cursor-pointer"
+              tabIndex={0}
+              role="button"
+              aria-label={`${t('aria.packet')} ${p.spec.id}`}
               onPointerDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  e.stopPropagation() // Space must not also toggle playback
+                  onSelect(p.spec.id)
+                }
+              }}
               onClick={(e) => {
                 e.stopPropagation()
                 onSelect(p.spec.id)
@@ -317,9 +343,22 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
           </button>
         </div>
       )}
-      <CwndChart />
+      <button
+        onClick={() => setShowInfo((v) => !v)}
+        aria-pressed={showInfo}
+        className={`absolute right-3 top-[120px] rounded-md border px-3 py-1.5 text-xs ${
+          showInfo ? 'border-[#3a3a42] bg-raised' : 'border-line bg-panel hover:bg-raised'
+        }`}
+      >
+        {t('stage.info')}
+      </button>
+      {showInfo && (
+        <div className={`pointer-events-none absolute left-3 flex max-h-[calc(100%-8rem)] flex-col gap-2 overflow-hidden ${edit ? 'top-14' : 'top-3'}`}>
+          <SwitchTables />
+          <CwndChart />
+        </div>
+      )}
       {edit && sel && <PropertyPanel sel={sel} />}
-      <SwitchTables />
       <EventLog onSelect={onSelect} />
       <p className="pointer-events-none absolute bottom-3 left-3 text-[11px] text-muted">
         {edit ? (tool === 'link' ? t(linkFrom ? 'edit.hintLink2' : 'edit.hintLink1') : t('edit.hint')) : t('stage.hint')}

@@ -24,6 +24,8 @@ npm run e2e      # Playwright uçtan uca testleri (üretim paketini bir tarayıc
 | Orta | SVG ağ haritası: yakınlaştırma/kaydırma, "Sığdır", düğüm sürükleme, olay günlüğü, switch MAC ve router yönlendirme tabloları, cwnd grafiği, darboğaz bağlantılarda canlı kuyruk göstergesi |
 | Sağ | Oynat/Duraklat, adım, sıfırla, hız (0.25x–4x), zaman kaydırıcısı, senaryolar, akış istatistikleri (alınan/giden/kayıp/tekrar/bitiş), paket/akış oluşturucu, JSON içe/dışa aktarma, Paket İnceleyici |
 
+**Duyarlı düzen:** ≥1024px üç sütun; 768–1023px üstte menü çubuğu, altında sahne ve sağ panel; daha dar ekranda her şey alt alta dizilir ve sayfa kaydırılır. Sahnedeki tablolar/cwnd grafiği "Bilgi" düğmesiyle açılıp kapanır (geniş ekranda varsayılan açık). Erişilebilirlik: axe-core denetimi dört genişlikte sıfır ihlal verir (e2e testinde korunur); paketler ve (düzenleme modunda) düğümler klavyeyle odaklanıp `Enter` ile seçilir; odaktaki düğme/bağlantıda `Space` oynatmayı değil o öğeyi tetikler.
+
 **Klavye:** `Space` oynat/duraklat · `R` sıfırla · `←` `→` adım geri/ileri. Topoloji düzenleme modunda `Delete` seçileni siler, `Esc` seçimi temizler.
 
 **Paket İnceleyici:** bir pakete (veya olay günlüğündeki satıra) tıklayın; seçim yoksa son paket gösterilir. L2/L3/L4 başlıkları, hop başına TTL (paketin şu an ulaştığı düğüm işaretli), payload özeti ve sadeleştirilmiş bir hex görünümü içerir.

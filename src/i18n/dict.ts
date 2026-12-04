@@ -1,6 +1,10 @@
 export const dict = {
   en: {
     'app.title': 'Network & Packet Visualizer',
+    'aria.packet': 'Packet',
+    'aria.sidebar': 'Navigation and settings',
+    'aria.controls': 'Controls and packet inspector',
+    'stage.info': 'Info',
     'sidebar.modules': 'Modules',
     'sidebar.language': 'Language',
     'sidebar.shortcuts': 'Shortcuts',
@@ -129,6 +133,10 @@ export const dict = {
   },
   tr: {
     'app.title': 'Ağ & Paket Simülatörü',
+    'aria.packet': 'Paket',
+    'aria.sidebar': 'Gezinme ve ayarlar',
+    'aria.controls': 'Kontroller ve paket inceleyici',
+    'stage.info': 'Bilgi',
     'sidebar.modules': 'Modüller',
     'sidebar.language': 'Dil',
     'sidebar.shortcuts': 'Kısayollar',

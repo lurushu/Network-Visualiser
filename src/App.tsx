@@ -6,6 +6,7 @@ import Stage from './components/Stage'
 import ControlPanel from './components/ControlPanel'
 import { sim } from './engine/simulation'
 import { scenarios } from './engine/scenarios'
+import { shortcutFor } from './shortcuts'
 import { inModule, loadModule, moduleById, saveModule } from './modules'
 
 export default function App() {
@@ -38,26 +39,25 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement
-      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return
-      if (e.code === 'Space') {
-        e.preventDefault()
-        sim.toggle()
-      } else if (e.key === 'r' || e.key === 'R') sim.reset()
-      else if (e.key === 'ArrowRight') sim.step(1)
-      else if (e.key === 'ArrowLeft') sim.step(-1)
-      else return
-      if (e.key !== ' ') e.preventDefault()
+      const action = shortcutFor(e)
+      if (!action) return
+      e.preventDefault()
+      if (action === 'toggle') sim.toggle()
+      else if (action === 'reset') sim.reset()
+      else sim.step(action === 'forward' ? 1 : -1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   return (
-    <div className="grid h-full grid-cols-[220px_1fr_340px] grid-rows-[minmax(0,1fr)] overflow-hidden text-sm">
+    // < md: everything stacks and the page scrolls · md: top bar + stage | panel · lg: sidebar | stage | panel
+    <div className="flex h-full flex-col overflow-y-auto text-sm md:overflow-hidden lg:grid lg:grid-cols-[220px_1fr_340px] lg:grid-rows-[minmax(0,1fr)]">
       <Sidebar module={module} onModule={openModule} />
-      <Stage selected={selected} onSelect={setSelected} />
-      <ControlPanel selected={selected} onSelect={setSelected} module={module} />
+      <div className="shrink-0 md:grid md:min-h-0 md:flex-1 md:shrink md:grid-cols-[minmax(0,1fr)_320px] md:grid-rows-[minmax(0,1fr)] lg:contents">
+        <Stage selected={selected} onSelect={setSelected} />
+        <ControlPanel selected={selected} onSelect={setSelected} module={module} />
+      </div>
     </div>
   )
 }

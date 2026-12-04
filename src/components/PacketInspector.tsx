@@ -10,7 +10,7 @@ function Section({ title, rows }: { title: string; rows: [Key, string | number][
   const { t } = useI18n()
   return (
     <section className="mb-4">
-      <h4 className="mb-1.5 text-[11px] font-semibold text-accent">{title}</h4>
+      <h3 className="mb-1.5 text-[11px] font-semibold text-accent">{title}</h3>
       <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-1 text-xs">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
@@ -37,12 +37,18 @@ export default function PacketInspector({ selected }: { selected: string | null 
   const rows = useMemo(() => (pkt ? hexDump(toBytes(pkt.headers)) : []), [pkt])
 
   return (
-    <div className="flex min-h-[240px] flex-[4] flex-col border-t border-line">
+    <div className="flex flex-col border-t border-line md:min-h-[240px] md:flex-[4]">
       <h2 className="flex items-center justify-between px-4 py-3 text-[11px] uppercase tracking-wider text-muted">
         {t('insp.title')}
         {pkt && <span className="font-mono normal-case text-fg">#{pkt.id}</span>}
       </h2>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      <div
+        // keyboard users must be able to scroll this region (axe: scrollable-region-focusable)
+        tabIndex={0}
+        role="region"
+        aria-label={t('insp.title')}
+        className="px-4 pb-4 md:min-h-0 md:flex-1 md:overflow-y-auto"
+      >
         {!pkt ? (
           <p className="text-xs text-muted">{t('insp.empty')}</p>
         ) : (
@@ -61,7 +67,7 @@ export default function PacketInspector({ selected }: { selected: string | null 
             />
             {ttl && (
               <section className="mb-4">
-                <h4 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.ttl')}</h4>
+                <h3 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.ttl')}</h3>
                 <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 font-mono text-[11px]">
                   {pkt.path.map((id, i) => (
                     <li key={i} className={`flex items-center gap-1 ${i > lastHop(pkt) ? 'opacity-30' : ''}`}>
@@ -75,11 +81,11 @@ export default function PacketInspector({ selected }: { selected: string | null 
               </section>
             )}
             <section>
-              <h4 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.payload')}</h4>
+              <h3 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.payload')}</h3>
               <p className="rounded border border-line bg-bg p-2 font-mono text-xs">{pkt.headers.payload}</p>
             </section>
             <section className="mt-4">
-              <h4 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.hex')}</h4>
+              <h3 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.hex')}</h3>
               <pre className="overflow-x-auto rounded border border-line bg-bg p-2 font-mono text-[11px] leading-5 text-muted">
                 {rows.map((r) => (
                   <div key={r.offset}>

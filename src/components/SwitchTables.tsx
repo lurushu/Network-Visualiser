@@ -9,7 +9,7 @@ export default function SwitchTables() {
   const routers = scenario.nodes.filter((n) => n.kind === 'router' && n.routes)
   if (switches.length === 0 && routers.length === 0) return null
   return (
-    <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {switches.map((sw) => {
         const rows = macTable(scenario, sw.id, time)
         return (

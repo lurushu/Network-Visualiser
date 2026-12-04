@@ -24,7 +24,7 @@ export default function CwndChart() {
   const cx = Math.min(x(duration), Math.max(x(x0), x(time)))
 
   return (
-    <div className="absolute right-3 top-[132px] rounded-md border border-line bg-panel/90 p-2 backdrop-blur">
+    <div className="rounded-md border border-line bg-panel/90 p-2 backdrop-blur">
       <h3 className="mb-1 text-[10px] uppercase tracking-wider text-muted">{t('cwnd.title')}</h3>
       <div className="mb-1 flex flex-wrap gap-x-3 font-mono text-[10px]">
         {traces.map((tr, i) => {

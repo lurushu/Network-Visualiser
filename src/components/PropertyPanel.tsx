@@ -24,7 +24,7 @@ export default function PropertyPanel({ sel }: { sel: { type: 'node' | 'link'; i
   if (!node && !link) return null
 
   return (
-    <div className="absolute bottom-8 right-3 w-60 rounded-md border border-line bg-panel/95 p-3 text-xs backdrop-blur">
+    <div className="absolute right-3 top-[164px] w-60 rounded-md border border-line bg-panel/95 p-3 text-xs backdrop-blur">
       <h3 className="mb-2 text-[10px] uppercase tracking-wider text-muted">{t('prop.title')}</h3>
       {node && (
         <label className="flex items-center justify-between gap-2 text-muted">
