@@ -35,6 +35,38 @@ export interface DnsConfig {
   auth: string
 }
 
+export interface TlsCert {
+  subject: string
+  issuer: string
+  /** last valid day, YYYY-MM-DD */
+  notAfter: string
+}
+
+export interface TlsRecord {
+  record: 'ClientHello' | 'ServerHello' | 'Finished' | 'Alert' | 'ApplicationData'
+  /** true: the body is ciphertext on the wire (AES-256-GCM) and the inspector masks it until decrypted */
+  encrypted: boolean
+  /** what the ciphertext decrypts to */
+  plaintext?: string
+  /** the certificate the server presented (inside the encrypted handshake in real TLS 1.3) */
+  cert?: TlsCert
+  alert?: { code: number; name: string }
+}
+
+export interface TlsConfig {
+  client: string
+  /** the node that answers (the real server, or an attacker standing in for it) */
+  server: string
+  /** the certificate authority node (draws the trust relationship; the client's trust store is local) */
+  ca: string
+  /** server name the client asked for (SNI) */
+  sni: string
+  /** the simulated current date, YYYY-MM-DD */
+  today: string
+  /** issuers the client trusts */
+  trusted: string[]
+}
+
 export type FwAction = 'ALLOW' | 'DROP' | 'REJECT'
 
 /** One firewall rule. `port` null = any port. Rules are checked top to bottom; the first match decides. */
@@ -132,6 +164,8 @@ export interface PacketSpec {
   fwRule?: string
   /** a DNS query or response (shown in the inspector; caches are derived from responses) */
   dns?: DnsMessage
+  /** a TLS record (shown masked in the inspector when encrypted) */
+  tls?: TlsRecord
   nat?: { router: string; dir: 'out' | 'in'; inside: string; outside: string }
   headers: PacketHeaders
 }
@@ -170,6 +204,8 @@ export interface FlowTrace {
 }
 
 export interface Scenario {
+  /** TLS lab configuration */
+  tls?: TlsConfig
   /** which nodes play client, recursive resolver, root, TLD and authoritative server */
   dns?: DnsConfig
   /** packet filter (see Firewall) */

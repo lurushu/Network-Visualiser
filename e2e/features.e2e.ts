@@ -257,7 +257,7 @@ test('TLS scenario: ClientHello is inspectable and the TCP module lists it', asy
   await page.keyboard.press('Enter')
   const insp = page.getByRole('region', { name: 'Packet Inspector' })
   await expect(insp.getByText('443').first()).toBeVisible()
-  await expect(insp.getByText(/ClientHello/)).toBeVisible()
+  await expect(insp.getByText(/ClientHello/).first()).toBeVisible()
 })
 
 test('RIP scenario: tables start with one row and converge to shortest paths', async ({ page }) => {
@@ -434,4 +434,42 @@ test('DNS resolution: type a name and query it; a second query is answered from 
   await page.getByLabel('Domain name').fill('host.invalid')
   await page.getByRole('button', { name: 'Query' }).click()
   await expect(page.getByRole('status')).toHaveText(/NXDOMAIN/)
+})
+
+test('TLS: encrypted data is masked until decrypted with the session key, and the tunnel appears after the handshake', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP & Transport' }).click()
+  await scenarioButton(page, /TLS 1\.3 handshake/).click()
+  const slider = page.getByRole('slider', { name: 'Tick' })
+  await expect(page.getByTestId('tls-tunnel-secure')).toHaveCount(0)
+  await slider.fill(String(Number(await slider.getAttribute('max'))))
+  await expect(page.getByTestId('tls-tunnel-secure').first()).toBeVisible()
+  // the last packet (HTTP response) is selected by default: its body is ciphertext
+  const insp = page.getByRole('region', { name: 'Packet Inspector' })
+  await expect(insp.getByTestId('tls-body')).toContainText('Encrypted Payload (AES-256-GCM)')
+  await expect(insp.getByText('HTTP/1.1 200 OK')).toHaveCount(0)
+  await insp.getByRole('button', { name: 'Decrypt with session key' }).click()
+  await expect(insp.getByTestId('tls-body')).toContainText('HTTP/1.1 200 OK')
+  await insp.getByRole('button', { name: 'Hide plaintext' }).click()
+  await expect(insp.getByTestId('tls-body')).toContainText('Encrypted Payload')
+})
+
+test('TLS: an expired certificate ends in a fatal alert and a red tunnel', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP & Transport' }).click()
+  await scenarioButton(page, /Expired certificate/).click()
+  await page.getByRole('slider', { name: 'Tick' }).fill('999')
+  await expect(page.getByTestId('tls-tunnel-failed').first()).toBeVisible()
+  await expect(page.getByTestId('tls-tunnel-secure')).toHaveCount(0)
+})
+
+test('TLS: man in the middle is refused because the forged certificate is not trusted', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP & Transport' }).click()
+  await scenarioButton(page, /Man in the middle/).click()
+  await expect(stage(page).getByText('Mallory')).toBeVisible()
+  await page.getByRole('slider', { name: 'Tick' }).fill('26') // the forged ServerHello is on its way
+  await page.getByRole('button', { name: /^Packet tls-mitm-serverhello/ }).focus()
+  await page.keyboard.press('Enter')
+  const insp = page.getByRole('region', { name: 'TLS record' })
+  await expect(insp.getByText('evil.example.net')).toBeVisible()
+  await expect(insp.getByText('Mallory CA (not trusted)')).toBeVisible()
+  await expect(insp.getByText('unknown_ca')).toBeVisible()
 })

@@ -2,6 +2,8 @@ import { traceroute, ttlLoop } from './icmp'
 import { ripUpdates } from './rip'
 import { numbered } from './seqnum'
 import { dnsLookup, TTL } from './dns'
+import { verifyCert } from './tlscert'
+import type { NetLink, NetNode, TlsCert, TlsConfig } from './types'
 import { arrivalAt as arrivalOf, lastHop as lastHopOf } from './timing'
 import type { PacketSpec, Scenario } from './types'
 
@@ -179,26 +181,54 @@ export const natScenario: Scenario = {
 
 /** TLS 1.3 over TCP: the TCP handshake, then one round trip of TLS, then encrypted application data. */
 const FWD = ['pc1', 'sw', 'rt', 'srv'], BACK = [...FWD].reverse()
-const tls = (id: string, fwd: boolean, start: number, flags: string, payload: string): PacketSpec =>
-  mk(id, fwd ? FWD : BACK, start, fwd ? A : S, fwd ? S : A, fwd ? [49400, 443, flags] : [443, 49400, flags], 'TCP', payload)
+const TLS_CFG: TlsConfig = { client: 'pc1', server: 'srv', ca: 'ca', sni: 'example.com', today: '2026-12-04', trusted: ['Lab Root CA'] }
+const GOOD_CERT: TlsCert = { subject: 'example.com', issuer: 'Lab Root CA', notAfter: '2027-06-30' }
 
-export const tlsScenario: Scenario = {
-  id: 'tls',
-  nameKey: 'scenario.tls.name',
-  descKey: 'scenario.tls.desc',
-  nodes: lan,
-  links: lanLinks,
-  packets: numbered([
-    tls('tls-syn', true, 0, 'SYN', 'TCP SYN to port 443'),
-    tls('tls-synack', false, 6, 'SYN, ACK', 'TCP SYN-ACK'),
-    tls('tls-ack', true, 12, 'ACK', 'TCP ACK: the TCP connection is up, TLS has not started yet'),
-    tls('tls-clienthello', true, 18, 'PSH, ACK', 'TLS ClientHello: versions, cipher suites, key share (x25519), SNI example.com'),
-    tls('tls-serverhello', false, 24, 'PSH, ACK', 'TLS ServerHello (key share) + EncryptedExtensions + Certificate + Finished: everything after ServerHello is already encrypted'),
-    tls('tls-finished', true, 30, 'PSH, ACK', 'TLS Finished: client verified the certificate and derived the keys'),
-    tls('tls-request', true, 36, 'PSH, ACK', 'Application data (encrypted): GET / HTTP/1.1'),
-    tls('tls-response', false, 42, 'PSH, ACK', 'Application data (encrypted): HTTP/1.1 200 OK'),
-  ]),
+/**
+ * One TLS 1.3 session over TCP: TCP handshake, ClientHello, the server's hello + certificate, and then either the
+ * client's Finished and encrypted data (certificate accepted) or a fatal alert and a RST (certificate refused).
+ * The verdict is computed by verifyCert, not hard-coded.
+ */
+const tlsSession = (id: string, nameKey: string, o: { cert: TlsCert; attacker?: boolean }): Scenario => {
+  const cfg: TlsConfig = { ...TLS_CFG, server: o.attacker ? 'mitm' : 'srv' }
+  const end = o.attacker ? 'mitm' : 'srv'
+  const fwd = ['pc1', 'sw', 'rt', end], back = [...fwd].reverse()
+  const mkp = (name: string, f: boolean, start: number, flags: string, payload: string, tls?: PacketSpec['tls']): PacketSpec => ({
+    ...mk(`${id}-${name}`, f ? fwd : back, start, f ? A : S, f ? S : A, f ? [49400, 443, flags] : [443, 49400, flags], 'TCP', payload),
+    ...(tls ? { tls } : {}),
+  })
+  const alert = verifyCert(cfg, o.cert)
+  const packets: PacketSpec[] = [
+    mkp('syn', true, 0, 'SYN', 'TCP SYN to port 443'),
+    mkp('synack', false, 6, 'SYN, ACK', 'TCP SYN-ACK'),
+    mkp('ack', true, 12, 'ACK', 'TCP ACK: the TCP connection is up, TLS has not started yet'),
+    mkp('clienthello', true, 18, 'PSH, ACK', 'TLS ClientHello: versions, cipher suites, key share (x25519), SNI example.com', { record: 'ClientHello', encrypted: false }),
+    mkp('serverhello', false, 24, 'PSH, ACK', 'TLS ServerHello (key share) + EncryptedExtensions + Certificate + Finished: everything after ServerHello is already encrypted', { record: 'ServerHello', encrypted: false, cert: o.cert }),
+  ]
+  if (alert) {
+    packets.push(
+      mkp('alert', true, 30, 'PSH, ACK', `TLS Alert (fatal): ${alert.name} (${alert.code})`, { record: 'Alert', encrypted: false, alert }),
+      mkp('rst', true, 36, 'RST, ACK', 'TCP RST: the client abandons the connection'),
+    )
+  } else {
+    packets.push(
+      mkp('finished', true, 30, 'PSH, ACK', 'TLS Finished: client verified the certificate and derived the keys', { record: 'Finished', encrypted: true, plaintext: 'Finished (verify_data)' }),
+      mkp('request', true, 36, 'PSH, ACK', 'Application data (encrypted)', { record: 'ApplicationData', encrypted: true, plaintext: 'GET / HTTP/1.1\r\nHost: example.com' }),
+      mkp('response', false, 42, 'PSH, ACK', 'Application data (encrypted)', { record: 'ApplicationData', encrypted: true, plaintext: 'HTTP/1.1 200 OK\r\nContent-Type: text/html' }),
+    )
+  }
+  const caNode: NetNode = { id: 'ca', label: 'CA', kind: 'server', x: 760, y: 60, ip: '198.51.100.1' }
+  const nodes: NetNode[] = [...lan.filter((n) => n.id !== 'pc2'), caNode].map((n) => (o.attacker && n.id === 'srv' ? { ...n, id: 'mitm', label: 'Mallory', x: 800, y: 230, ip: S[0] } : n))
+  const trust: NetLink = { id: 'trust', a: 'ca', b: o.attacker ? 'mitm' : 'srv', latency: 1 }
+  const links: NetLink[] = [...lanLinks.filter((l) => l.a !== 'pc2' && l.b !== 'pc2'), trust].map((l) => (o.attacker ? { ...l, a: l.a === 'srv' ? 'mitm' : l.a, b: l.b === 'srv' ? 'mitm' : l.b } : l))
+  return { id, nameKey, descKey: nameKey.replace('.name', '.desc'), nodes, links, tls: cfg, packets: numbered(packets) }
 }
+
+export const tlsScenario: Scenario = { ...tlsSession('tls', 'scenario.tls.name', { cert: GOOD_CERT }), id: 'tls' }
+/** The server's certificate ran out last year: a correctly validating client refuses it. */
+export const tlsExpiredScenario = tlsSession('tls-expired', 'scenario.tlsexp.name', { cert: { ...GOOD_CERT, notAfter: '2025-03-01' } })
+/** An attacker answers instead of the server, with a certificate for another name signed by a CA the client does not trust. */
+export const tlsMitmScenario = tlsSession('tls-mitm', 'scenario.tlsmitm.name', { cert: { subject: 'evil.example.net', issuer: 'Mallory CA', notAfter: '2027-06-30' }, attacker: true })
 
 /** Loading a web page end to end: DNS, then TCP, then TLS, then HTTP. Every step waits for the previous one. */
 const webStep = 6 // 3 hops x 2 ticks on this path
@@ -583,4 +613,4 @@ export const dnsTtlScenario = dnsLab('dns-ttl', 'dnsttl', [{ name: 'example.com'
 /** A name that does not exist: the authoritative server says NXDOMAIN. */
 export const dnsNxScenario = dnsLab('dns-nx', 'dnsnx', [{ name: 'missing.example.com', after: 0 }])
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, synackLossScenario, rstScenario, tlsScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario, fwDefaultDenyScenario, fwCampusScenario, fwOrderScenario, dnsColdScenario, dnsCacheScenario, dnsTtlScenario, dnsNxScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, synackLossScenario, rstScenario, tlsScenario, tlsExpiredScenario, tlsMitmScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario, fwDefaultDenyScenario, fwCampusScenario, fwOrderScenario, dnsColdScenario, dnsCacheScenario, dnsTtlScenario, dnsNxScenario]

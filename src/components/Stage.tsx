@@ -10,6 +10,7 @@ import { tcpStates } from '../engine/tcp'
 import { rtoTimers } from '../engine/tables'
 import TcpStatePanel from './TcpStatePanel'
 import DnsCaches from './DnsCaches'
+import { tlsPath, tlsStatus } from '../engine/tlscert'
 import { verdictOf } from '../engine/firewall'
 import { queueDepth } from '../engine/queue'
 import type { NodeKind } from '../engine/types'
@@ -192,8 +193,14 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
           {scenario.links.map((l) => {
             const a = node(l.a), b = node(l.b)
+            const tp = tlsPath(scenario)
+            const inTunnel = tp.some((id, i) => i > 0 && ((tp[i - 1] === l.a && id === l.b) || (tp[i - 1] === l.b && id === l.a)))
+            const tunnel = inTunnel ? tlsStatus(scenario, time) : 'none'
             return (
               <g key={l.id}>
+                {(tunnel === 'secure' || tunnel === 'failed') && (
+                  <line data-testid={`tls-tunnel-${tunnel}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={tunnel === 'secure' ? '#3ecf8e' : '#f87171'} strokeOpacity={0.25} strokeWidth={14} strokeLinecap="round" />
+                )}
                 <line
                   x1={a.x} y1={a.y} x2={b.x} y2={b.y}
                   stroke={sel?.type === 'link' && sel.id === l.id ? '#3ecf8e' : l.downAt !== undefined && time >= l.downAt ? '#f87171' : '#3a3a42'}
@@ -321,6 +328,9 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
                 onSelect(p.spec.id)
               }}
             />
+            {p.spec.tls?.encrypted && (
+              <text x={p.x} y={p.y - 11} textAnchor="middle" fontSize={12} pointerEvents="none" aria-hidden="true">🔒</text>
+            )}
             {/* sequence/acknowledgment numbers ride along with TCP packets (hidden when many packets would clutter the view) */}
             {p.spec.headers.l4.seq !== undefined && packets.length <= 8 && (
               <text x={p.x} y={p.y - 13} textAnchor="middle" fill="#c9c9d1" fontSize={9} fontFamily="monospace" pointerEvents="none">

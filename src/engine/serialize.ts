@@ -110,6 +110,22 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
     for (const k of ['answers', 'authority', 'additional'] as const)
       if (!Array.isArray(m[k]) || !(m[k] as unknown[]).every(rrOk)) return { error: `packets[${i}].dns.${k} must be a list of records (A, NS, CNAME, SOA)` }
   }
+  if (s.tls !== undefined) {
+    const c = s.tls as Obj
+    if (!isObj(c) || !['client', 'server', 'ca', 'sni', 'today'].every((k) => isStr(c[k])) || !Array.isArray(c.trusted) || !c.trusted.every(isStr))
+      return { error: 'tls needs client, server, ca, sni, today and a trusted list' }
+    if (![c.client, c.server, c.ca].every((id) => nodeIds.has(id as string))) return { error: 'tls client, server and ca must be existing node ids' }
+  }
+  for (const [i, p] of s.packets.entries()) {
+    const r = (p as Obj).tls
+    if (r === undefined) continue
+    if (!isObj(r) || !['ClientHello', 'ServerHello', 'Finished', 'Alert', 'ApplicationData'].includes(r.record as string) || typeof r.encrypted !== 'boolean')
+      return { error: `packets[${i}].tls needs a known record type and encrypted true/false` }
+    if (r.plaintext !== undefined && typeof r.plaintext !== 'string') return { error: `packets[${i}].tls.plaintext must be text` }
+    if (r.cert !== undefined && (!isObj(r.cert) || !isStr(r.cert.subject) || !isStr(r.cert.issuer) || !isStr(r.cert.notAfter)))
+      return { error: `packets[${i}].tls.cert needs subject, issuer and notAfter` }
+    if (r.alert !== undefined && (!isObj(r.alert) || !isNum(r.alert.code) || !isStr(r.alert.name))) return { error: `packets[${i}].tls.alert needs code and name` }
+  }
   if (s.firewall !== undefined) {
     const f = s.firewall
     const actions = ['ALLOW', 'DROP', 'REJECT']

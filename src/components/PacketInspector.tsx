@@ -6,6 +6,7 @@ import { useSimulation } from '../engine/useSimulation'
 import { arrivalAt, lastHop, lastPacket } from '../engine/simulation'
 import { ttlProfile } from '../engine/ttl'
 import DnsSection from './DnsSection'
+import TlsSection from './TlsSection'
 
 function Section({ title, rows }: { title: string; rows: [Key, string | number][] }) {
   const { t } = useI18n()
@@ -71,6 +72,7 @@ export default function PacketInspector({ selected }: { selected: string | null 
               ]}
             />
             {pkt.dns && <DnsSection dns={pkt.dns} />}
+            {pkt.tls && <TlsSection pkt={pkt} cfg={scenario.tls} />}
             {ttl && (
               <section className="mb-4">
                 <h3 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.ttl')}</h3>
@@ -88,7 +90,7 @@ export default function PacketInspector({ selected }: { selected: string | null 
             )}
             <section>
               <h3 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.payload')}</h3>
-              <p className="rounded border border-line bg-bg p-2 font-mono text-xs">{pkt.headers.payload}</p>
+              <p className="rounded border border-line bg-bg p-2 font-mono text-xs">{pkt.tls?.encrypted ? t('tls.masked') : pkt.headers.payload}</p>
             </section>
             <section className="mt-4">
               <h3 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.hex')}</h3>
