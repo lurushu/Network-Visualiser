@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
-import { visiblePackets } from '../engine/simulation'
+import { protocolColor, visiblePackets } from '../engine/simulation'
 
 interface View { x: number; y: number; k: number }
 
@@ -91,7 +91,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
               cx={p.x}
               cy={p.y}
               r={selected === p.spec.id ? 9 : 7}
-              fill="#3ecf8e"
+              fill={protocolColor(p.spec.headers.l3.protocol)}
               stroke={selected === p.spec.id ? '#fff' : '#0a0a0b'}
               strokeWidth={2}
               className="cursor-pointer"

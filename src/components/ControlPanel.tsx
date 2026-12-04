@@ -51,9 +51,16 @@ export default function ControlPanel({ selected }: { selected: string | null }) 
             <span>{t('ctrl.tick')}</span>
             <span className="font-mono text-fg">{time.toFixed(1)} / {duration}</span>
           </div>
-          <div className="h-1 overflow-hidden rounded bg-raised">
-            <div className="h-full bg-accent" style={{ width: `${duration ? (time / duration) * 100 : 0}%` }} />
-          </div>
+          <input
+            type="range"
+            min={0}
+            max={duration}
+            step={0.1}
+            value={time}
+            onChange={(e) => sim.seek(Number(e.target.value))}
+            className="w-full accent-[#3ecf8e]"
+            aria-label={t('ctrl.tick')}
+          />
         </div>
 
         <div>

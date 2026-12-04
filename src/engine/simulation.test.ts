@@ -21,3 +21,16 @@ describe('simulation engine', () => {
     expect(lastPacket(s, -1)).toBeUndefined()
   })
 })
+
+import { protocolColor, sim } from './simulation'
+describe('seek & colors', () => {
+  it('clamps seek to the timeline', () => {
+    sim.seek(999)
+    expect(sim.getSnapshot().time).toBe(sim.getSnapshot().duration)
+    sim.seek(-5)
+    expect(sim.getSnapshot().time).toBe(0)
+  })
+  it('falls back to a neutral color for unknown protocols', () => {
+    expect(protocolColor('TCP')).not.toBe(protocolColor('XYZ'))
+  })
+})

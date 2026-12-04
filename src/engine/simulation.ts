@@ -37,6 +37,9 @@ export function lastPacket(s: Scenario, t: number): PacketSpec | undefined {
     .sort((a, b) => b.start - a.start)[0]
 }
 
+export const protocolColor = (proto: string) =>
+  ({ TCP: '#3ecf8e', UDP: '#4c9aff', ICMP: '#f5a524', ARP: '#c678dd', DNS: '#ff6b81' })[proto] ?? '#8b8b93'
+
 type Listener = () => void
 
 /** Single shared timeline: everything derives from `time` (in ticks). */
@@ -82,7 +85,8 @@ class Simulation {
   }
 
   private stopLoop() {
-    cancelAnimationFrame(this.raf)
+    if (this.raf) cancelAnimationFrame(this.raf)
+    this.raf = 0
   }
 
   play = () => {
@@ -108,6 +112,11 @@ class Simulation {
   reset = () => {
     this.stopLoop()
     this.set({ time: 0, playing: false })
+  }
+  /** Jump to an absolute tick (clamped); pauses playback. */
+  seek = (t: number) => {
+    this.stopLoop()
+    this.set({ time: Math.min(this.state.duration, Math.max(0, t)), playing: false })
   }
   setSpeed = (speed: number) => this.set({ speed })
   loadScenario = (scenario: Scenario) => {
