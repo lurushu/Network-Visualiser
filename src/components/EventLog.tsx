@@ -21,7 +21,9 @@ export default function EventLog({ onSelect }: { onSelect: (id: string) => void 
                 <span className="w-8 text-muted">t={e.tick}</span>
                 <span style={{ color: protocolColor(e.protocol) }}>{e.protocol}</span>
                 {e.kind === 'drop' ? (
-                  <span className="text-red-400">✕ {t('log.drop')} {e.to}</span>
+                  <span className={e.reason === 'ttl' ? 'text-amber-400' : 'text-red-400'}>
+                    ✕ {t(e.reason === 'ttl' ? 'log.ttl' : 'log.drop')} {e.to}
+                  </span>
                 ) : (
                   <span className="text-muted">{e.from} → {e.to}</span>
                 )}

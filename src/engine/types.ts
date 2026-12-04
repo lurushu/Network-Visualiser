@@ -50,6 +50,8 @@ export interface PacketSpec {
   hopTicks: number
   /** index in `path` of the node where the packet is lost (never forwarded further) */
   dropAtHop?: number
+  /** why the packet disappears at dropAtHop; 'ttl' = TTL reached 0 (default: lost on the link) */
+  dropReason?: 'ttl'
   /** extra ticks spent queueing on hop i (path[i] -> path[i+1]); decided by the flow simulator */
   hopExtra?: number[]
   /** control packets in demos that must not be hit by random link loss */

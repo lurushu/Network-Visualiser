@@ -65,6 +65,7 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
         return { error: `packets[${i}] hop ${p.path[k]} → ${p.path[k + 1]} has no link` }
     if (p.dropAtHop !== undefined && !(isNum(p.dropAtHop) && Number.isInteger(p.dropAtHop) && p.dropAtHop >= 1 && p.dropAtHop < p.path.length))
       return { error: `packets[${i}].dropAtHop is out of range` }
+    if (p.dropReason !== undefined && p.dropReason !== 'ttl') return { error: `packets[${i}].dropReason must be "ttl"` }
     const h = p.headers
     if (!isObj(h) || !isObj(h.l2) || !isObj(h.l3) || !isObj(h.l4) || typeof h.payload !== 'string')
       return { error: `packets[${i}].headers needs l2, l3, l4, payload` }

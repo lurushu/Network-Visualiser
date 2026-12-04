@@ -54,12 +54,11 @@ export function routeTable(s: Scenario, routerId: string, t: number): RouteRow[]
   const routes = s.nodes.find((n) => n.id === routerId)?.routes ?? []
   const rows: RouteRow[] = routes.map((r) => ({ ...r, hits: 0 }))
   for (const p of s.packets) {
-    const i = p.path.indexOf(routerId)
-    if (i <= 0 || i >= lastHop(p)) continue
-    if (arrivalAt(s, p, i) > t) continue
+    // a packet can pass the same router several times (routing loop): count every pass
     const hit = lookupRoute(routes, p.headers.l3.dstIp)
     const row = rows.find((r) => r.prefix === hit?.prefix)
-    if (row) row.hits++
+    if (!row) continue
+    for (let i = 1; i < lastHop(p); i++) if (p.path[i] === routerId && arrivalAt(s, p, i) <= t) row.hits++
   }
   return rows
 }

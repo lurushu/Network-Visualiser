@@ -29,7 +29,7 @@ npm run build    # tsc -b && vite build  ->  dist/
 
 ## Hazır senaryolar
 
-Temel LAN → Web · ARP çözümleme · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz · UDP ve TCP
+Temel LAN → Web · ARP çözümleme · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz · UDP ve TCP · Traceroute · Yönlendirme döngüsü
 
 ## Simülasyon modeli
 
@@ -46,12 +46,14 @@ yazılmış senaryo ──► resolveLoss (tohumlu bağlantı kaybı + TCP yenid
 - **Bağlantı özellikleri:** `latency` (tick), `loss` (olasılık), `serviceTicks` + `queueLimit` (darboğaz: paketler kuyrukta bekler, kuyruk dolunca atılır).
 - **Rastgelelik tohumludur:** aynı tohum aynı kayıpları verir; "Yeni seed" yalnızca kayıplı bağlantısı olan senaryolarda görünür.
 - **TCP akışı (`flow.ts`):** tüm akışlar tek bir olay döngüsünde birlikte simüle edilir (paylaşılan darboğaz kuyruğu); kayıpsız el sıkışma, kümülatif ACK, 3 yinelenen ACK'te hızlı yeniden gönderim, RTO, segment başına en fazla 4 gönderim. `congestion: true` ile Reno benzeri slow start / tıkanıklıktan kaçınma; kayıp döneminde cwnd bir kez düşer. `kind: "udp"` ile sabit hızlı (`interval` tick arayla) datagram akışı: ACK, pencere ve yeniden gönderim yoktur, kayıpta geri çekilmez, ama TCP ile aynı kuyruğa girer.
+- **ICMP ve TTL (`icmp.ts`):** traceroute TTL 1, 2, 3… sondaları gönderir; yalnızca router'lar TTL'i düşürür (switch şeffaftır). TTL'i biten paket `dropReason: "ttl"` ile yok olur ve router ICMP Time Exceeded döndürür. IP'si olmayan router sessiz kalır (`* * *`). Yönlendirme döngüsü senaryosunda paket yanlış yapılandırılmış iki router arasında TTL bitene kadar döner.
 - **Tablolar:** switch MAC öğrenmesi, router için en uzun önek eşleşmesi ve rota başına paket sayacı.
 
 ### Bilinen sınırlar
 
 - Hızlı kurtarma (fast recovery) sadeleştirilmiştir; SACK, gecikmeli ACK ve eşzamanlı kapanış yoktur.
 - Kuyruklanma yalnızca akış paketlerine uygulanır (el yazısı paketler ve el sıkışma kuyruğa girmez). Akışlar paylaşılan kuyrukta birbirini etkiler ("İki akış, tek darboğaz" senaryosunda akış a tek başına 365. tick'te biterken rakiple 578'de biter), ama paylaşım adil olmak zorunda değildir: akışların kayıp sayıları ve bitiş süreleri farklı çıkar.
+- Paket İnceleyici'deki TTL, paketin çıkış anındaki başlangıç değeridir; hop başına düşen değer gösterilmez.
 - Hex görünümü örnekleyicidir: IP checksum 0'dır, ARP yalnızca Ethernet başlığı + payload içerir.
 - Akışta FIN ile kapanış yoktur (yalnızca "Tam TCP oturumu" senaryosunda el yazısı olarak vardır).
 

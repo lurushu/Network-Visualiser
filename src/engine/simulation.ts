@@ -67,6 +67,8 @@ export const protocolColor = (proto: string) =>
 
 export interface SimEvent {
   kind: 'hop' | 'drop'
+  /** set for drops caused by an expired TTL */
+  reason?: 'ttl'
   tick: number
   packetId: string
   from: string
@@ -80,6 +82,7 @@ export function eventsOf(s: Scenario): SimEvent[] {
     .flatMap((p) =>
       p.path.slice(1, lastHop(p) + 1).map((to, i) => ({
         kind: (p.dropAtHop === i + 1 ? 'drop' : 'hop') as 'hop' | 'drop',
+        ...(p.dropAtHop === i + 1 && p.dropReason ? { reason: p.dropReason } : {}),
         tick: arrivalAt(s, p, i + 1),
         packetId: p.id,
         from: p.path[i],

@@ -235,8 +235,8 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
           {drops.map((d) => {
             const n = node(d.to)
             return (
-              <text key={`${d.packetId}-x`} x={n.x} y={n.y - 30} textAnchor="middle" fill="#f87171" fontSize={22} fontWeight={700}>
-                ✕
+              <text key={`${d.packetId}-x`} x={n.x} y={n.y - 30} textAnchor="middle" fill={d.reason === 'ttl' ? '#fbbf24' : '#f87171'} fontSize={d.reason === 'ttl' ? 13 : 22} fontWeight={700}>
+                {d.reason === 'ttl' ? 'TTL=0' : '✕'}
               </text>
             )
           })}

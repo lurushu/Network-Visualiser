@@ -1,3 +1,4 @@
+import { traceroute, ttlLoop } from './icmp'
 import type { PacketSpec, Scenario } from './types'
 
 const mk = (
@@ -208,6 +209,54 @@ export const udpScenario: Scenario = {
   ],
 }
 
+const traceBase: Scenario = {
+  id: 'traceroute',
+  nameKey: 'scenario.trace.name',
+  descKey: 'scenario.trace.desc',
+  nodes: [
+    { id: 'pc1', label: 'PC-1', kind: 'host', x: 100, y: 230, ip: A[0] },
+    { id: 'sw', label: 'Switch', kind: 'switch', x: 300, y: 230 },
+    { id: 'r1', label: 'Router-1', kind: 'router', x: 500, y: 230, ip: '10.0.0.1' },
+    // no IP: this router drops expired packets silently, like a hop that shows "* * *" in traceroute
+    { id: 'r2', label: 'Router-2', kind: 'router', x: 700, y: 230 },
+    { id: 'srv', label: 'Web', kind: 'server', x: 900, y: 230, ip: S[0] },
+  ],
+  links: [
+    { id: 'l1', a: 'pc1', b: 'sw' },
+    { id: 'l2', a: 'sw', b: 'r1' },
+    { id: 'l3', a: 'r1', b: 'r2' },
+    { id: 'l4', a: 'r2', b: 'srv' },
+  ],
+  packets: [],
+}
+export const tracerouteScenario: Scenario = { ...traceBase, packets: traceroute(traceBase, 'pc1', 'srv') }
+
+const loopBase: Scenario = {
+  id: 'ttl-loop',
+  nameKey: 'scenario.loop.name',
+  descKey: 'scenario.loop.desc',
+  nodes: [
+    { id: 'pc1', label: 'PC-1', kind: 'host', x: 100, y: 230, ip: A[0] },
+    {
+      id: 'r1', label: 'Router-1', kind: 'router', x: 400, y: 230, ip: '10.0.0.1',
+      routes: [{ prefix: '10.0.0.0/24', via: 'pc1' }, { prefix: '93.184.216.0/24', via: 'r2' }],
+    },
+    {
+      // misconfigured: the route for the server's network points back at Router-1 instead of the server
+      id: 'r2', label: 'Router-2', kind: 'router', x: 700, y: 140, ip: '10.0.1.1',
+      routes: [{ prefix: '93.184.216.0/24', via: 'r1' }],
+    },
+    { id: 'srv', label: 'Web', kind: 'server', x: 1000, y: 140, ip: S[0] },
+  ],
+  links: [
+    { id: 'l1', a: 'pc1', b: 'r1' },
+    { id: 'l2', a: 'r1', b: 'r2' },
+    { id: 'l3', a: 'r2', b: 'srv' },
+  ],
+  packets: [],
+}
+export const ttlLoopScenario: Scenario = { ...loopBase, packets: ttlLoop(loopBase, 'pc1', ['r1', 'r2'], S[0], 6) }
+
 const fwd = ['pc1', 'sw', 'rt', 'srv']
 const back = [...fwd].reverse()
 
@@ -230,4 +279,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario]
