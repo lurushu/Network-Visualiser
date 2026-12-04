@@ -1,5 +1,5 @@
 import type { Scenario } from './types'
-import { lastHop } from './simulation'
+import { arrivalAt, lastHop } from './simulation'
 
 export type TcpState =
   | 'CLOSED'
@@ -45,7 +45,7 @@ export function tcpStates(s: Scenario, t: number): Record<string, TcpState> {
     steps.push({ tick: p.start, order: 0, node: p.path[0], dir: 'tx', flags })
     // a lost packet never reaches its destination, so there is no receive step
     if (lastHop(p) === p.path.length - 1)
-      steps.push({ tick: p.start + p.hopTicks * (p.path.length - 1), order: 1, node: p.path[p.path.length - 1], dir: 'rx', flags })
+      steps.push({ tick: arrivalAt(s, p, p.path.length - 1), order: 1, node: p.path[p.path.length - 1], dir: 'rx', flags })
   }
   const out: Record<string, TcpState> = {}
   for (const st of steps.sort((a, b) => a.tick - b.tick || a.order - b.order)) {

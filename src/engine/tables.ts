@@ -1,5 +1,5 @@
 import type { Route, Scenario } from './types'
-import { lastHop } from './simulation'
+import { arrivalAt, lastHop } from './simulation'
 
 export interface MacEntry {
   mac: string
@@ -17,7 +17,7 @@ export function macTable(s: Scenario, switchId: string, t: number): MacEntry[] {
   const arrivals = s.packets.flatMap((p) => {
     const i = p.path.indexOf(switchId)
     if (i <= 0 || i > lastHop(p)) return []
-    return [{ at: p.start + p.hopTicks * i, mac: p.headers.l2.srcMac, port: p.path[i - 1] }]
+    return [{ at: arrivalAt(s, p, i), mac: p.headers.l2.srcMac, port: p.path[i - 1] }]
   })
   for (const a of arrivals.sort((x, y) => x.at - y.at)) {
     if (a.at > t) break
@@ -56,7 +56,7 @@ export function routeTable(s: Scenario, routerId: string, t: number): RouteRow[]
   for (const p of s.packets) {
     const i = p.path.indexOf(routerId)
     if (i <= 0 || i >= lastHop(p)) continue
-    if (p.start + p.hopTicks * i > t) continue
+    if (arrivalAt(s, p, i) > t) continue
     const hit = lookupRoute(routes, p.headers.l3.dstIp)
     const row = rows.find((r) => r.prefix === hit?.prefix)
     if (row) row.hits++

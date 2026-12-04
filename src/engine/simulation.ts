@@ -10,8 +10,22 @@ export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const
 /** Index of the last node the packet actually reaches. */
 export const lastHop = (p: PacketSpec) => p.dropAtHop ?? p.path.length - 1
 
+/** Ticks packet `p` needs to cross hop `i` (path[i] -> path[i+1]). */
+export function hopDuration(s: Scenario, p: PacketSpec, i: number): number {
+  const a = p.path[i], b = p.path[i + 1]
+  const link = s.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))
+  return link?.latency ?? p.hopTicks
+}
+
+/** Tick at which packet `p` arrives at path[i] (i = 0 is the departure tick). */
+export function arrivalAt(s: Scenario, p: PacketSpec, i: number): number {
+  let t = p.start
+  for (let k = 0; k < i; k++) t += hopDuration(s, p, k)
+  return t
+}
+
 export const durationOf = (s: Scenario) =>
-  Math.max(0, ...s.packets.map((p) => p.start + p.hopTicks * lastHop(p)))
+  Math.max(0, ...s.packets.map((p) => arrivalAt(s, p, lastHop(p))))
 
 export interface PacketView {
   spec: PacketSpec
@@ -23,15 +37,16 @@ export interface PacketView {
 export function visiblePackets(s: Scenario, t: number): PacketView[] {
   const out: PacketView[] = []
   for (const p of s.packets) {
-    const prog = (t - p.start) / p.hopTicks
     const last = lastHop(p)
-    if (prog < 0 || prog > last || last === 0) continue
-    const i = Math.min(Math.floor(prog), last - 1)
-    const f = prog - i
-    const a = s.nodes.find((n) => n.id === p.path[i])
-    const b = s.nodes.find((n) => n.id === p.path[i + 1])
-    if (!a || !b) continue
-    out.push({ spec: p, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f })
+    if (last === 0 || t < p.start || t > arrivalAt(s, p, last)) continue
+    let i = 0
+    while (i < last - 1 && t > arrivalAt(s, p, i + 1)) i++
+    const a0 = arrivalAt(s, p, i), a1 = arrivalAt(s, p, i + 1)
+    const f = a1 > a0 ? (t - a0) / (a1 - a0) : 0
+    const from = s.nodes.find((n) => n.id === p.path[i])
+    const to = s.nodes.find((n) => n.id === p.path[i + 1])
+    if (!from || !to) continue
+    out.push({ spec: p, x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f })
   }
   return out
 }
@@ -61,7 +76,7 @@ export function eventsOf(s: Scenario): SimEvent[] {
     .flatMap((p) =>
       p.path.slice(1, lastHop(p) + 1).map((to, i) => ({
         kind: (p.dropAtHop === i + 1 ? 'drop' : 'hop') as 'hop' | 'drop',
-        tick: p.start + p.hopTicks * (i + 1),
+        tick: arrivalAt(s, p, i + 1),
         packetId: p.id,
         from: p.path[i],
         to,

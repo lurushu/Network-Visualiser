@@ -93,7 +93,16 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
           {scenario.links.map((l) => {
             const a = node(l.a), b = node(l.b)
-            return <line key={l.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#3a3a42" strokeWidth={2} />
+            return (
+              <g key={l.id}>
+                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#3a3a42" strokeWidth={2} strokeDasharray={l.latency ? '6 4' : undefined} />
+                {l.latency !== undefined && (
+                  <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 8} textAnchor="middle" fill="#8b8b93" fontSize={10} fontFamily="monospace">
+                    {l.latency}t
+                  </text>
+                )}
+              </g>
+            )
           })}
           {scenario.nodes.map((n) => (
             <g

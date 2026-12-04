@@ -21,6 +21,8 @@ export interface NetLink {
   id: string
   a: string
   b: string
+  /** ticks a packet needs to cross this link; falls back to the packet's hopTicks */
+  latency?: number
 }
 
 export interface PacketHeaders {

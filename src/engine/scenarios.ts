@@ -117,6 +117,23 @@ export const tcpLossScenario: Scenario = {
   ],
 }
 
+/** Same LAN, but the uplinks are slow: switch→router takes 6 ticks, router→server 8. */
+const slowLinks = lanLinks.map((l) => (l.id === 'l3' ? { ...l, latency: 6 } : l.id === 'l4' ? { ...l, latency: 8 } : l))
+
+export const wanScenario: Scenario = {
+  id: 'wan',
+  nameKey: 'scenario.wan.name',
+  descKey: 'scenario.wan.desc',
+  nodes: lan,
+  links: slowLinks,
+  packets: [
+    mk('w-syn', ['pc1', 'sw', 'rt', 'srv'], 0, A, S, [49156, 80, 'SYN'], 'TCP', 'SYN over the slow WAN'),
+    mk('w-synack', ['srv', 'rt', 'sw', 'pc1'], 17, S, A, [80, 49156, 'SYN, ACK'], 'TCP', 'SYN-ACK'),
+    mk('w-ack', ['pc1', 'sw', 'rt', 'srv'], 34, A, S, [49156, 80, 'ACK'], 'TCP', 'ACK — one RTT is 32 ticks'),
+    mk('w-lan', ['pc2', 'sw', 'pc1'], 0, B, A, [5353, 5353, '-'], 'UDP', 'LAN traffic stays fast'),
+  ],
+}
+
 const fwd = ['pc1', 'sw', 'rt', 'srv']
 const back = [...fwd].reverse()
 
@@ -139,4 +156,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario]
