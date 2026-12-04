@@ -393,6 +393,40 @@ export const ttlLoopScenario: Scenario = { ...loopBase, packets: ttlLoop(loopBas
 const fwd = ['pc1', 'sw', 'rt', 'srv']
 const back = [...fwd].reverse()
 
+/** The SYN-ACK is lost: the server's own timer resends it, and the client's SYN timer fires too. */
+export const synackLossScenario: Scenario = {
+  id: 'tcp-synack-loss',
+  nameKey: 'scenario.synackloss.name',
+  descKey: 'scenario.synackloss.desc',
+  nodes: lan,
+  links: lanLinks,
+  packets: numbered([
+    mk('sl-syn', fwd, 0, A, S, [49160, 80, 'SYN'], 'TCP', 'SYN'),
+    { ...mk('sl-synack', back, 6, S, A, [80, 49160, 'SYN, ACK'], 'TCP', 'SYN-ACK (lost at the router)'), dropAtHop: 1 },
+    // the client has heard nothing: its SYN timer fires first and the duplicate SYN reaches the server
+    mk('sl-syn-r1', fwd, 10, A, S, [49160, 80, 'SYN'], 'TCP', 'SYN retransmission (client timer): the server already has this connection'),
+    // the server's SYN-ACK timer fires: this one gets through
+    mk('sl-synack-r1', back, 16, S, A, [80, 49160, 'SYN, ACK'], 'TCP', 'SYN-ACK retransmission (server timer)'),
+    mk('sl-ack', fwd, 22, A, S, [49160, 80, 'ACK'], 'TCP', 'ACK: connection established at last'),
+  ]),
+}
+
+/** The server process dies mid-connection: instead of the response the client receives a RST. */
+export const rstScenario: Scenario = {
+  id: 'tcp-rst',
+  nameKey: 'scenario.rst.name',
+  descKey: 'scenario.rst.desc',
+  nodes: lan,
+  links: lanLinks,
+  packets: numbered([
+    mk('r-syn', fwd, 0, A, S, [49161, 80, 'SYN'], 'TCP', 'SYN'),
+    mk('r-synack', back, 6, S, A, [80, 49161, 'SYN, ACK'], 'TCP', 'SYN-ACK'),
+    mk('r-ack', fwd, 12, A, S, [49161, 80, 'ACK'], 'TCP', 'ACK'),
+    mk('r-get', fwd, 18, A, S, [49161, 80, 'PSH, ACK'], 'TCP', 'GET /report HTTP/1.1'),
+    mk('r-rst', back, 24, S, A, [80, 49161, 'RST, ACK'], 'TCP', 'RST: the server process crashed, the connection is torn down at once (no FIN, no response)'),
+  ]),
+}
+
 export const tcpSessionScenario: Scenario = {
   id: 'tcp-session',
   nameKey: 'scenario.session.name',
@@ -434,4 +468,4 @@ export const ripScenario: Scenario = {
   packets: ripUpdates(ripNodes, ripLinks, 8, 8),
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, tlsScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, synackLossScenario, rstScenario, tlsScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario]

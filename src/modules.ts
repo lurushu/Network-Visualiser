@@ -13,7 +13,7 @@ export const MODULES: Module[] = [
   {
     id: 'tcp',
     labelKey: 'module.tcp',
-    scenarioIds: ['tcp-loss', 'tcp-session', 'tls', 'lossy', 'window', 'congestion', 'bottleneck', 'shared', 'udp', 'wan'],
+    scenarioIds: ['tcp-loss', 'tcp-session', 'tcp-synack-loss', 'tcp-rst', 'tls', 'lossy', 'window', 'congestion', 'bottleneck', 'shared', 'udp', 'wan'],
   },
   { id: 'dns', labelKey: 'module.dns', scenarioIds: ['arp', 'dhcp', 'nat', 'dns', 'web'] },
   { id: 'routing', labelKey: 'module.routing', scenarioIds: ['placeholder', 'traceroute', 'ttl-loop', 'rip'] },

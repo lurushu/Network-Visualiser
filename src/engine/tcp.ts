@@ -13,6 +13,8 @@ export type TcpState =
   | 'LAST_ACK'
   | 'TIME_WAIT'
 
+export const TCP_STATES: TcpState[] = ['CLOSED', 'LISTEN', 'SYN_SENT', 'SYN_RCVD', 'ESTABLISHED', 'FIN_WAIT_1', 'FIN_WAIT_2', 'CLOSE_WAIT', 'LAST_ACK', 'TIME_WAIT']
+
 /** How long the side that closed first lingers in TIME_WAIT (2 x MSL) before the connection is CLOSED, in ticks. */
 export const TIME_WAIT_TICKS = 20
 
@@ -21,6 +23,8 @@ const flagsOf = (f: string) => new Set(f.split(/[,\s]+/).filter(Boolean))
 /** Handshake and teardown transition on sending (`tx`) or receiving (`rx`) a segment with these flags. */
 export function transition(state: TcpState, dir: 'tx' | 'rx', flags: Set<string>): TcpState {
   const syn = flags.has('SYN'), ack = flags.has('ACK'), fin = flags.has('FIN')
+  // a reset tears the connection down at once, from any state; a listening socket just ignores it
+  if (flags.has('RST')) return dir === 'rx' && state === 'LISTEN' ? state : 'CLOSED'
   if (dir === 'tx' && syn && !ack && state === 'CLOSED') return 'SYN_SENT'
   if (dir === 'rx' && syn && !ack && (state === 'LISTEN' || state === 'CLOSED')) return 'SYN_RCVD'
   if (dir === 'rx' && syn && ack && state === 'SYN_SENT') return 'ESTABLISHED'

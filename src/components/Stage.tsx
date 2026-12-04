@@ -8,6 +8,7 @@ import { useSimulation } from '../engine/useSimulation'
 import { eventsOf, protocolColor, sim, visiblePackets } from '../engine/simulation'
 import { tcpStates } from '../engine/tcp'
 import { rtoTimers } from '../engine/tables'
+import TcpStatePanel from './TcpStatePanel'
 import { queueDepth } from '../engine/queue'
 import type { NodeKind } from '../engine/types'
 import { findFreeSpot } from '../engine/topology'
@@ -381,6 +382,11 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
         <div className={`pointer-events-none absolute left-3 flex max-h-[calc(100%-8rem)] flex-col gap-2 overflow-hidden ${edit ? 'top-14' : 'top-3'}`}>
           <SwitchTables />
           <CwndChart />
+        </div>
+      )}
+      {showInfo && (
+        <div className="pointer-events-none absolute bottom-10 right-3 hidden lg:block">
+          <TcpStatePanel />
         </div>
       )}
       {edit && sel && <PropertyPanel sel={sel} />}

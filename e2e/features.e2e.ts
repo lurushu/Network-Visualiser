@@ -336,3 +336,25 @@ test('loss rate slider is clamped to 40% and shown', async ({ page }) => {
   await expect(page.locator('span.font-mono', { hasText: /^40%$/ })).toBeVisible()
   expect(await slider.getAttribute('max')).toBe('40')
 })
+
+test('abrupt reset: the state panel shows both ends going straight to CLOSED', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP & Transport' }).click()
+  await scenarioButton(page, /Abrupt reset/).click()
+  const panel = page.getByRole('region', { name: 'TCP state machines' })
+  const lit = (name: string) => panel.locator('li[aria-current="true"]').filter({ hasText: name })
+  await expect(lit('SYN_SENT')).toHaveCount(1) // the SYN leaves at tick 0; the server listens
+  await expect(lit('LISTEN')).toHaveCount(1)
+  const slider = page.getByRole('slider', { name: 'Tick' })
+  await slider.fill('23') // established, GET sent, no response yet
+  await expect(lit('ESTABLISHED')).toHaveCount(2)
+  await slider.fill(await slider.getAttribute('max') as string)
+  await expect(lit('CLOSED')).toHaveCount(2)
+  await expect(lit('FIN_WAIT_1')).toHaveCount(0)
+})
+
+test('SYN-ACK loss shows the server RTO countdown', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP & Transport' }).click()
+  await scenarioButton(page, /SYN-ACK lost/).click()
+  await page.getByRole('slider', { name: 'Tick' }).fill('8')
+  await expect(stage(page).getByText(/^RTO 8$/)).toBeVisible() // lost at tick 6, resent at 16
+})

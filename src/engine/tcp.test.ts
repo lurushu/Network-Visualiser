@@ -54,3 +54,40 @@ describe('tcp teardown', () => {
     expect(transition('ESTABLISHED', 'rx', new Set(['PSH', 'ACK']))).toBe('ESTABLISHED')
   })
 })
+
+import { rstScenario, synackLossScenario } from './scenarios'
+import { arrivalAt as arr, lastHop as lh } from './simulation'
+import { tcpStates as states, transition as tr, TCP_STATES } from './tcp'
+
+describe('RST and SYN-ACK loss', () => {
+  it('a RST closes the connection at once, from any state; a listening socket ignores it', () => {
+    for (const s of TCP_STATES.filter((x) => x !== 'LISTEN')) {
+      expect(tr(s, 'rx', new Set(['RST', 'ACK']))).toBe('CLOSED')
+      expect(tr(s, 'tx', new Set(['RST']))).toBe('CLOSED')
+    }
+    expect(tr('LISTEN', 'rx', new Set(['RST']))).toBe('LISTEN')
+  })
+  it('abrupt reset: both ends go straight from ESTABLISHED to CLOSED with no FIN exchange', () => {
+    const rst = rstScenario.packets.find((p) => p.id === 'r-rst')!
+    expect(states(rstScenario, rst.start - 1)).toMatchObject({ pc1: 'ESTABLISHED', srv: 'ESTABLISHED' })
+    expect(states(rstScenario, rst.start)).toMatchObject({ srv: 'CLOSED' }) // the sender tears down immediately
+    expect(states(rstScenario, arr(rstScenario, rst, lh(rst)))).toMatchObject({ pc1: 'CLOSED', srv: 'CLOSED' })
+    expect(rstScenario.packets.some((p) => p.headers.l4.flags.includes('FIN'))).toBe(false)
+  })
+  it('SYN-ACK loss: the client stays in SYN_SENT until the retransmitted SYN-ACK, the server in SYN_RCVD', () => {
+    const [lost, again] = ['sl-synack', 'sl-synack-r1'].map((id) => synackLossScenario.packets.find((p) => p.id === id)!)
+    expect(lost.dropAtHop).toBe(1)
+    expect(again.start).toBe(lost.start + 10) // the server's RTO
+    const mid = arr(synackLossScenario, again, lh(again)) - 0.5
+    expect(states(synackLossScenario, mid)).toMatchObject({ pc1: 'SYN_SENT', srv: 'SYN_RCVD' })
+    expect(states(synackLossScenario, arr(synackLossScenario, again, lh(again)))).toMatchObject({ pc1: 'ESTABLISHED', srv: 'SYN_RCVD' })
+    const ack = synackLossScenario.packets.find((p) => p.id === 'sl-ack')!
+    expect(states(synackLossScenario, arr(synackLossScenario, ack, lh(ack)))).toMatchObject({ pc1: 'ESTABLISHED', srv: 'ESTABLISHED' })
+  })
+  it('SYN-ACK loss: the duplicate SYN reuses its sequence number and does not change the server state', () => {
+    const syn = synackLossScenario.packets.find((p) => p.id === 'sl-syn')!, dup = synackLossScenario.packets.find((p) => p.id === 'sl-syn-r1')!
+    expect(dup.headers.l4.seq).toBe(syn.headers.l4.seq)
+    const synack = synackLossScenario.packets.find((p) => p.id === 'sl-synack-r1')!
+    expect(synack.headers.l4.ack).toBe(syn.headers.l4.seq! + 1)
+  })
+})
