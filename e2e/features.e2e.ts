@@ -1,0 +1,209 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Page } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  const problems: string[] = []
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`))
+  ;(page as Page & { problems: string[] }).problems = problems
+  await page.goto('/')
+})
+test.afterEach(async ({ page }) => {
+  expect((page as Page & { problems: string[] }).problems).toEqual([])
+})
+
+const stage = (page: Page) => page.locator('main svg').first()
+const scenarioButton = (page: Page, name: RegExp | string) => page.getByRole('button', { name })
+const tick = (page: Page) => page.getByText(/^\d+\.\d \/ \d+$/)
+const step = async (page: Page, n: number) => {
+  for (let i = 0; i < n; i++) await page.keyboard.press('ArrowRight')
+}
+
+test('modules filter the scenario list and are remembered', async ({ page }) => {
+  await page.getByRole('button', { name: 'DNS & ARP' }).click()
+  await expect(scenarioButton(page, /ARP Resolution/)).toBeVisible()
+  await expect(scenarioButton(page, /DNS Lookup/)).toBeVisible()
+  await expect(scenarioButton(page, /UDP vs TCP/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'DNS & ARP' })).toHaveAttribute('aria-current', 'page')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'DNS & ARP' })).toHaveAttribute('aria-current', 'page')
+  await expect(scenarioButton(page, /UDP vs TCP/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Network Overview' }).click()
+  await expect(scenarioButton(page, /UDP vs TCP/)).toBeVisible()
+})
+
+test('a full TCP session ends in TIME_WAIT / CLOSED', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP & Transport' }).click()
+  await scenarioButton(page, /Full TCP session/).click()
+  await page.getByRole('button', { name: '4x', exact: true }).click()
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 }) // finished
+  await expect(stage(page).getByText('TIME_WAIT')).toBeVisible()
+  await expect(stage(page).getByText('CLOSED')).toBeVisible()
+})
+
+test('zoom with the wheel and fit restore the view', async ({ page }) => {
+  const g = stage(page).locator('g').first()
+  const before = await g.getAttribute('transform')
+  await stage(page).hover()
+  await page.mouse.wheel(0, -400)
+  await expect(g).not.toHaveAttribute('transform', before!)
+  await page.getByRole('button', { name: 'Fit', exact: true }).click()
+  await expect(g).toHaveAttribute('transform', before!)
+})
+
+test('topology editor: add, rename and delete a node', async ({ page }) => {
+  await page.getByRole('button', { name: 'Edit topology' }).click()
+  await page.getByRole('button', { name: '+ Host' }).click()
+  await expect(stage(page).getByText('Host-3', { exact: true })).toBeVisible()
+  await expect(page.getByText('Properties')).toBeVisible() // new node is selected
+  const name = page.getByLabel('Name')
+  await name.fill('Core')
+  await name.press('Enter')
+  await expect(stage(page).getByText('Core', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(stage(page).getByText('Core', { exact: true })).toHaveCount(0)
+})
+
+test('topology editor: link two nodes and send a ping through the new path', async ({ page }) => {
+  await page.getByRole('button', { name: 'Edit topology' }).click()
+  await page.getByRole('button', { name: '+ Host' }).click()
+  await page.getByRole('button', { name: 'Link', exact: true }).click()
+  await stage(page).getByText('Host-3', { exact: true }).click()
+  await stage(page).getByText('Switch', { exact: true }).click()
+  await page.getByRole('button', { name: 'Edit topology' }).click() // leave edit mode
+  await page.getByText('Ping / traceroute').click()
+  const diag = page.locator('details', { hasText: 'Ping / traceroute' })
+  await diag.getByLabel('From').selectOption({ label: 'Host-3 (10.0.0.100)' })
+  await diag.getByRole('button', { name: 'Ping', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Packet Inspector' })).toBeVisible()
+  await expect(page.getByText('#ping1')).toBeVisible()
+  await expect(page.getByText('ping reply').first().or(page.getByText('ping').first())).toBeVisible()
+})
+
+test('unsaved edits ask before switching scenario; cancelling keeps them', async ({ page }) => {
+  await page.getByRole('button', { name: 'Edit topology' }).click()
+  await page.getByRole('button', { name: '+ Host' }).click()
+  await expect(stage(page).getByText('Host-3', { exact: true })).toBeVisible()
+
+  let message = ''
+  page.once('dialog', async (d) => {
+    message = d.message()
+    await d.dismiss()
+  })
+  await scenarioButton(page, /Basic LAN/).click()
+  expect(message).toContain('unsaved edits')
+  await expect(stage(page).getByText('Host-3', { exact: true })).toBeVisible() // still there
+
+  page.once('dialog', (d) => d.accept())
+  await scenarioButton(page, /Basic LAN/).click()
+  await expect(stage(page).getByText('Host-3', { exact: true })).toHaveCount(0) // discarded
+})
+
+test('JSON export downloads a valid scenario and import loads it back', async ({ page }) => {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export JSON' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('placeholder.scenario.json')
+  const json = JSON.parse(await readFile((await file.path())!, 'utf8'))
+  expect(json).toMatchObject({ format: 'network-visualiser/scenario', version: 1, scenario: { id: 'placeholder' } })
+
+  json.scenario.id = 'my-lab'
+  json.scenario.name = 'My imported lab'
+  await page.locator('input[type=file]').setInputFiles({ name: 'lab.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) })
+  await expect(page.getByText('My imported lab')).toBeVisible()
+  await expect(page.getByText('Loaded from a JSON file')).toBeVisible()
+})
+
+test('importing an invalid file shows the reason and keeps the current scenario', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":true}') })
+  await expect(page.getByText('Invalid scenario file:')).toBeVisible()
+  await expect(page.getByText('missing format')).toBeVisible()
+  await expect(stage(page).getByText('PC-1', { exact: true })).toBeVisible()
+})
+
+test('starting a congestion-controlled transfer shows stats and the cwnd chart', async ({ page }) => {
+  await page.getByText('Start TCP transfer').click()
+  await page.getByRole('button', { name: 'Start transfer' }).click()
+  await expect(page.getByText('Flow statistics')).toBeVisible()
+  await expect(page.getByRole('row', { name: /^u1/ })).toBeVisible()
+  await expect(page.getByText('Congestion window')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Congestion window' })).toBeVisible()
+})
+
+test('traceroute scenario: a TTL expiry shows up in the event log and on the stage', async ({ page }) => {
+  await scenarioButton(page, /Traceroute/).click()
+  await step(page, 5) // first probe (TTL=1) dies at Router-1 at tick 4
+  await expect(page.getByText(/TTL expired at r1/)).toBeVisible()
+  await expect(stage(page).getByText('TTL=0')).toBeVisible()
+})
+
+test('routing loop scenario shows the routing tables counting every pass', async ({ page }) => {
+  await scenarioButton(page, /Routing loop/).click()
+  await page.getByRole('button', { name: '4x', exact: true }).click()
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Routing table · Router-1')).toBeVisible()
+  await expect(page.getByText('3×').first()).toBeVisible() // Router-1 forwarded the looping packet three times
+})
+
+test('regression: clicking a node in edit mode selects it (pointer capture used to swallow the click)', async ({ page }) => {
+  await page.getByRole('button', { name: 'Edit topology' }).click()
+  await expect(page.getByText('Properties')).toHaveCount(0)
+  await stage(page).getByText('Switch', { exact: true }).click()
+  await expect(page.getByText('Properties')).toBeVisible()
+  await expect(page.getByLabel('Name')).toHaveValue('Switch')
+  await stage(page).getByText('Router', { exact: true }).click()
+  await expect(page.getByLabel('Name')).toHaveValue('Router')
+  // clicking empty canvas clears the selection
+  await stage(page).click({ position: { x: 40, y: 400 } })
+  await expect(page.getByText('Properties')).toHaveCount(0)
+})
+
+test('regression: the link tool connects two nodes and the new path carries traffic', async ({ page }) => {
+  await page.getByRole('button', { name: 'Edit topology' }).click()
+  const links = stage(page).locator('g > g > line:not([stroke="transparent"])')
+  const before = await links.count()
+  await page.getByRole('button', { name: '+ Host' }).click()
+  await page.getByRole('button', { name: 'Link', exact: true }).click()
+  await stage(page).getByText('Host-3', { exact: true }).click()
+  await expect(page.getByText('Now click the second node')).toBeVisible()
+  await stage(page).getByText('Switch', { exact: true }).click()
+  await expect(links).toHaveCount(before + 1)
+  await page.getByRole('button', { name: 'Edit topology' }).click()
+  await page.getByText('Ping / traceroute').click()
+  const diag = page.locator('details', { hasText: 'Ping / traceroute' })
+  await diag.getByLabel('From').selectOption({ label: 'Host-3 (10.0.0.100)' })
+  await diag.getByRole('button', { name: 'Ping', exact: true }).click()
+  await expect(page.getByText('No path between these nodes.')).toHaveCount(0)
+  await expect(page.getByText('#ping1')).toBeVisible()
+})
+
+test('regression: a new node does not land on top of an existing node or link', async ({ page }) => {
+  await page.getByRole('button', { name: 'Edit topology' }).click()
+  await page.getByRole('button', { name: '+ Host' }).click()
+  const box = async (label: string) => (await stage(page).getByText(label, { exact: true }).boundingBox())!
+  const [host, sw, rt] = [await box('Host-3'), await box('Switch'), await box('Router')]
+  const centre = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+  const h = centre(host)
+  for (const other of [centre(sw), centre(rt)]) expect(Math.hypot(h.x - other.x, h.y - other.y)).toBeGreaterThan(60)
+  // not on the switch—router segment either (they share a y: the segment is horizontal on screen)
+  const [a, b] = [centre(sw), centre(rt)]
+  const onSegment = h.x > a.x && h.x < b.x && Math.abs(h.y - a.y) < 25
+  expect(onSegment).toBe(false)
+})
+
+test('layout: the page never scrolls and the packet inspector is visible without scrolling', async ({ page }) => {
+  const m = await page.evaluate(() => ({ doc: document.documentElement.scrollHeight, win: window.innerHeight }))
+  expect(m.doc).toBeLessThanOrEqual(m.win)
+  const heading = await page.getByRole('heading', { name: 'Packet Inspector' }).boundingBox()
+  expect(heading!.y).toBeGreaterThan(0)
+  expect(heading!.y + heading!.height).toBeLessThanOrEqual(m.win)
+  // the long control column scrolls by itself instead of pushing the inspector away
+  const scrolls = await page.getByText('Controls', { exact: true }).evaluate((el) => {
+    let n: HTMLElement | null = el as HTMLElement
+    while (n && !(n.scrollHeight > n.clientHeight && getComputedStyle(n).overflowY === 'auto')) n = n.parentElement
+    return Boolean(n)
+  })
+  expect(scrolls).toBe(true)
+})

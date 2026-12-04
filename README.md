@@ -11,7 +11,10 @@ npm install
 npm run dev      # geliştirme sunucusu
 npm test         # vitest, motorun birim testleri
 npm run build    # tsc -b && vite build  ->  dist/
+npm run e2e      # Playwright uçtan uca testleri (üretim paketini bir tarayıcıda açar)
 ```
+
+İlk `npm run e2e` öncesinde bir kez `npx playwright install chromium` gerekir. Testler `e2e/` altındadır: temel akışlar (oynat/duraklat/adım, kısayollar, dil geçişi, paket inceleme) ve sonradan eklenen özellikler (modüller, topoloji editörü, uyarı penceresi, JSON, akışlar, traceroute) için duman testleri ile, gerçek tarayıcıda yakalanmış hatalar için regresyon testleri içerir. Her test, konsolda hata veya yakalanmamış istisna çıkarsa başarısız olur.
 
 ## Arayüz
 
