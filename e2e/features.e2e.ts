@@ -271,3 +271,16 @@ test('RIP scenario: tables start with one row and converge to shortest paths', a
     expect(b.x, `${n} right of the tables`).toBeGreaterThan(tables.x + 200)
   }
 })
+
+test('web page load scenario walks through DNS, TCP, TLS and HTTP', async ({ page }) => {
+  await page.getByRole('button', { name: 'DNS & ARP' }).click()
+  await scenarioButton(page, /Loading a web page/).click()
+  await page.getByRole('button', { name: '4x', exact: true }).click()
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 })
+  // with nothing selected the inspector shows the last packet: the encrypted HTTP response
+  await expect(page.getByRole('region', { name: 'Packet Inspector' }).getByText(/HTTP response/)).toBeVisible()
+  // the event log shows the most recent traffic, which by now is TCP
+  const log = await page.getByText('Event log', { exact: false }).first().locator('xpath=..').innerText()
+  expect(log).toMatch(/TCP/)
+})

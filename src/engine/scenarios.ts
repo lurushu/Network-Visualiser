@@ -197,6 +197,32 @@ export const tlsScenario: Scenario = {
   ],
 }
 
+/** Loading a web page end to end: DNS, then TCP, then TLS, then HTTP. Every step waits for the previous one. */
+const webStep = 6 // 3 hops x 2 ticks on this path
+const webSteps: [fwd: boolean, proto: 'DNS' | 'TCP', ports: [number, number], flags: string, payload: string][] = [
+  [true, 'DNS', [53012, 53], '-', 'DNS query: A example.com?'],
+  [false, 'DNS', [53, 53012], '-', 'DNS answer: example.com A 93.184.216.34'],
+  [true, 'TCP', [49500, 443], 'SYN', 'TCP SYN to the address DNS just returned'],
+  [false, 'TCP', [443, 49500], 'SYN, ACK', 'TCP SYN-ACK'],
+  [true, 'TCP', [49500, 443], 'ACK', 'TCP ACK: connection established'],
+  [true, 'TCP', [49500, 443], 'PSH, ACK', 'TLS ClientHello (SNI example.com)'],
+  [false, 'TCP', [443, 49500], 'PSH, ACK', 'TLS ServerHello + certificate + Finished'],
+  [true, 'TCP', [49500, 443], 'PSH, ACK', 'TLS Finished: keys derived, channel encrypted'],
+  [true, 'TCP', [49500, 443], 'PSH, ACK', 'HTTP request (encrypted): GET / HTTP/1.1, Host: example.com'],
+  [false, 'TCP', [443, 49500], 'PSH, ACK', 'HTTP response (encrypted): 200 OK, text/html'],
+]
+const webIds = ['dns-q', 'dns-a', 'syn', 'synack', 'ack', 'hello', 'server-hello', 'finished', 'get', 'ok']
+export const webScenario: Scenario = {
+  id: 'web',
+  nameKey: 'scenario.web.name',
+  descKey: 'scenario.web.desc',
+  nodes: lan,
+  links: lanLinks,
+  packets: webSteps.map(([fwd, proto, ports, flags, payload], i) =>
+    mk(`web-${webIds[i]}`, fwd ? FWD : BACK, i * webStep, fwd ? A : S, fwd ? S : A, [ports[0], ports[1], flags], proto, payload),
+  ),
+}
+
 export const dnsScenario: Scenario = {
   id: 'dns',
   nameKey: 'scenario.dns.name',
@@ -407,4 +433,4 @@ export const ripScenario: Scenario = {
   packets: ripUpdates(ripNodes, ripLinks, 8, 8),
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, tlsScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, tlsScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario]
