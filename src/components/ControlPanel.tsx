@@ -1,0 +1,82 @@
+import { useI18n } from '../i18n'
+import { useSimulation } from '../engine/useSimulation'
+import { SPEEDS, sim } from '../engine/simulation'
+import { scenarios } from '../engine/scenarios'
+import PacketInspector from './PacketInspector'
+
+const btn =
+  'rounded-md border border-line bg-raised px-3 py-1.5 text-xs font-medium text-fg hover:border-[#3a3a42] disabled:opacity-40'
+
+export default function ControlPanel({ selected }: { selected: string | null }) {
+  const { t } = useI18n()
+  const { playing, speed, time, duration, scenario } = useSimulation()
+  return (
+    <aside className="flex min-h-0 flex-col border-l border-line bg-panel">
+      <div className="flex flex-col gap-5 p-4">
+        <h2 className="text-[11px] uppercase tracking-wider text-muted">{t('ctrl.title')}</h2>
+
+        <div className="flex gap-2">
+          <button
+            onClick={sim.toggle}
+            className="rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-black hover:brightness-110"
+          >
+            {playing ? t('ctrl.pause') : t('ctrl.play')}
+          </button>
+          <button className={btn} onClick={() => sim.step(1)}>{t('ctrl.step')}</button>
+          <button className={btn} onClick={sim.reset}>{t('ctrl.reset')}</button>
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex justify-between text-xs text-muted">
+            <span>{t('ctrl.speed')}</span>
+            <span className="font-mono text-fg">{speed}x</span>
+          </div>
+          <div className="grid grid-cols-5 gap-1">
+            {SPEEDS.map((s) => (
+              <button
+                key={s}
+                onClick={() => sim.setSpeed(s)}
+                className={`rounded border py-1 font-mono text-[11px] ${
+                  s === speed ? 'border-fg bg-fg text-bg' : 'border-line text-muted hover:text-fg'
+                }`}
+              >
+                {s}x
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex justify-between text-xs text-muted">
+            <span>{t('ctrl.tick')}</span>
+            <span className="font-mono text-fg">{time.toFixed(1)} / {duration}</span>
+          </div>
+          <div className="h-1 overflow-hidden rounded bg-raised">
+            <div className="h-full bg-accent" style={{ width: `${duration ? (time / duration) * 100 : 0}%` }} />
+          </div>
+        </div>
+
+        <div>
+          <h3 className="mb-2 text-[11px] uppercase tracking-wider text-muted">{t('ctrl.scenarios')}</h3>
+          <ul className="flex flex-col gap-1">
+            {scenarios.map((s) => (
+              <li key={s.id}>
+                <button
+                  onClick={() => sim.loadScenario(s)}
+                  className={`w-full rounded-md border p-2 text-left ${
+                    s.id === scenario.id ? 'border-[#3a3a42] bg-raised' : 'border-line hover:bg-raised'
+                  }`}
+                >
+                  <div className="text-xs font-medium">{t(s.nameKey as never)}</div>
+                  <div className="text-[11px] text-muted">{t(s.descKey as never)}</div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <PacketInspector selected={selected} />
+    </aside>
+  )
+}

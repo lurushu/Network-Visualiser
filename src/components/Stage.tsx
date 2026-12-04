@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useI18n } from '../i18n'
+import { useSimulation } from '../engine/useSimulation'
+import { visiblePackets } from '../engine/simulation'
+
+interface View { x: number; y: number; k: number }
+
+export default function Stage({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
+  const { t } = useI18n()
+  const { scenario, time } = useSimulation()
+  const ref = useRef<SVGSVGElement>(null)
+  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
+  const drag = useRef<{ x: number; y: number } | null>(null)
+
+  const fit = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const { width, height } = el.getBoundingClientRect()
+    const xs = scenario.nodes.map((n) => n.x)
+    const ys = scenario.nodes.map((n) => n.y)
+    const pad = 100
+    const minX = Math.min(...xs) - pad, maxX = Math.max(...xs) + pad
+    const minY = Math.min(...ys) - pad, maxY = Math.max(...ys) + pad
+    const k = Math.min(width / (maxX - minX), height / (maxY - minY))
+    setView({ k, x: (width - (maxX - minX) * k) / 2 - minX * k, y: (height - (maxY - minY) * k) / 2 - minY * k })
+  }, [scenario])
+
+  useEffect(() => {
+    fit()
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [fit])
+
+  const onWheel = (e: React.WheelEvent) => {
+    const r = ref.current!.getBoundingClientRect()
+    const px = e.clientX - r.left, py = e.clientY - r.top
+    setView((v) => {
+      const k = Math.min(4, Math.max(0.25, v.k * Math.exp(-e.deltaY * 0.0015)))
+      const s = k / v.k
+      return { k, x: px - (px - v.x) * s, y: py - (py - v.y) * s }
+    })
+  }
+
+  const node = (id: string) => scenario.nodes.find((n) => n.id === id)!
+  const packets = visiblePackets(scenario, time)
+
+  return (
+    <main className="relative min-w-0 overflow-hidden bg-bg">
+      <svg
+        ref={ref}
+        className="size-full cursor-grab touch-none select-none active:cursor-grabbing"
+        onWheel={onWheel}
+        onPointerDown={(e) => {
+          drag.current = { x: e.clientX, y: e.clientY }
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current
+          if (!d) return
+          const dx = e.clientX - d.x, dy = e.clientY - d.y
+          drag.current = { x: e.clientX, y: e.clientY }
+          setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }))
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onClick={(e) => e.target === e.currentTarget && onSelect(null)}
+      >
+        <defs>
+          <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="1" fill="#26262b" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#grid)" />
+        <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+          {scenario.links.map((l) => {
+            const a = node(l.a), b = node(l.b)
+            return <line key={l.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#3a3a42" strokeWidth={2} />
+          })}
+          {scenario.nodes.map((n) => (
+            <g key={n.id} transform={`translate(${n.x} ${n.y})`}>
+              <rect x={-32} y={-22} width={64} height={44} rx={8} fill="#17171a" stroke="#4a4a54" />
+              <text y={-2} textAnchor="middle" fill="#ededef" fontSize={12} fontWeight={600}>{n.label}</text>
+              <text y={13} textAnchor="middle" fill="#8b8b93" fontSize={9} fontFamily="monospace">{n.ip ?? n.kind}</text>
+            </g>
+          ))}
+          {packets.map((p) => (
+            <circle
+              key={p.spec.id}
+              cx={p.x}
+              cy={p.y}
+              r={selected === p.spec.id ? 9 : 7}
+              fill="#3ecf8e"
+              stroke={selected === p.spec.id ? '#fff' : '#0a0a0b'}
+              strokeWidth={2}
+              className="cursor-pointer"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelect(p.spec.id)
+              }}
+            />
+          ))}
+        </g>
+      </svg>
+
+      <button
+        onClick={fit}
+        className="absolute right-3 top-3 rounded-md border border-line bg-panel px-3 py-1.5 text-xs hover:bg-raised"
+      >
+        {t('stage.fit')}
+      </button>
+      <p className="pointer-events-none absolute bottom-3 left-3 text-[11px] text-muted">{t('stage.hint')}</p>
+    </main>
+  )
+}

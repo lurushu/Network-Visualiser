@@ -1,0 +1,119 @@
+import type { PacketSpec, Scenario, SimState } from './types'
+import { placeholderScenario } from './scenarios'
+
+/** Ticks advanced per real second at 1x speed. */
+export const TICKS_PER_SEC = 2
+export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const
+
+export const durationOf = (s: Scenario) =>
+  Math.max(0, ...s.packets.map((p) => p.start + p.hopTicks * (p.path.length - 1)))
+
+export interface PacketView {
+  spec: PacketSpec
+  x: number
+  y: number
+}
+
+/** Packets visible at time t, positioned on their current hop. */
+export function visiblePackets(s: Scenario, t: number): PacketView[] {
+  const out: PacketView[] = []
+  for (const p of s.packets) {
+    const prog = (t - p.start) / p.hopTicks
+    if (prog < 0 || prog > p.path.length - 1) continue
+    const i = Math.min(Math.floor(prog), p.path.length - 2)
+    const f = prog - i
+    const a = s.nodes.find((n) => n.id === p.path[i])
+    const b = s.nodes.find((n) => n.id === p.path[i + 1])
+    if (!a || !b) continue
+    out.push({ spec: p, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f })
+  }
+  return out
+}
+
+/** The most recently launched packet at time t (for the inspector default). */
+export function lastPacket(s: Scenario, t: number): PacketSpec | undefined {
+  return s.packets
+    .filter((p) => p.start <= t)
+    .sort((a, b) => b.start - a.start)[0]
+}
+
+type Listener = () => void
+
+/** Single shared timeline: everything derives from `time` (in ticks). */
+class Simulation {
+  private state: SimState
+  private listeners = new Set<Listener>()
+  private raf = 0
+  private last = 0
+
+  constructor(scenario: Scenario) {
+    this.state = {
+      time: 0,
+      playing: false,
+      speed: 1,
+      scenario,
+      duration: durationOf(scenario),
+    }
+  }
+
+  subscribe = (l: Listener) => {
+    this.listeners.add(l)
+    return () => this.listeners.delete(l)
+  }
+  getSnapshot = () => this.state
+
+  private set(patch: Partial<SimState>) {
+    this.state = { ...this.state, ...patch }
+    this.listeners.forEach((l) => l())
+  }
+
+  private loop = (now: number) => {
+    const dt = (now - this.last) / 1000
+    this.last = now
+    const { time, speed, duration } = this.state
+    const next = time + dt * speed * TICKS_PER_SEC
+    if (next >= duration) {
+      this.stopLoop()
+      this.set({ time: duration, playing: false })
+      return
+    }
+    this.set({ time: next })
+    this.raf = requestAnimationFrame(this.loop)
+  }
+
+  private stopLoop() {
+    cancelAnimationFrame(this.raf)
+  }
+
+  play = () => {
+    if (this.state.playing) return
+    if (this.state.time >= this.state.duration) this.state = { ...this.state, time: 0 }
+    this.last = performance.now()
+    this.set({ playing: true })
+    this.raf = requestAnimationFrame(this.loop)
+  }
+  pause = () => {
+    this.stopLoop()
+    this.set({ playing: false })
+  }
+  toggle = () => (this.state.playing ? this.pause() : this.play())
+  /** Move by whole ticks (negative = back); pauses and snaps to integer ticks. */
+  step = (delta = 1) => {
+    this.stopLoop()
+    const { time, duration } = this.state
+    const base = delta > 0 ? Math.floor(time) : Math.ceil(time)
+    const t = Math.min(duration, Math.max(0, base + delta))
+    this.set({ time: t, playing: false })
+  }
+  reset = () => {
+    this.stopLoop()
+    this.set({ time: 0, playing: false })
+  }
+  setSpeed = (speed: number) => this.set({ speed })
+  loadScenario = (scenario: Scenario) => {
+    this.stopLoop()
+    this.set({ scenario, duration: durationOf(scenario), time: 0, playing: false })
+  }
+}
+
+export const sim = new Simulation(placeholderScenario)

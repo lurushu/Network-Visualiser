@@ -1,0 +1,51 @@
+export type NodeKind = 'host' | 'switch' | 'router' | 'server'
+
+export interface NetNode {
+  id: string
+  label: string
+  kind: NodeKind
+  x: number
+  y: number
+  ip?: string
+}
+
+export interface NetLink {
+  id: string
+  a: string
+  b: string
+}
+
+export interface PacketHeaders {
+  l2: { srcMac: string; dstMac: string; etherType: string }
+  l3: { srcIp: string; dstIp: string; protocol: string; ttl: number }
+  l4: { srcPort: number; dstPort: number; flags: string }
+  payload: string
+}
+
+/** A packet travelling along `path` (node ids). Times are in ticks. */
+export interface PacketSpec {
+  id: string
+  path: string[]
+  start: number
+  /** ticks needed per hop */
+  hopTicks: number
+  headers: PacketHeaders
+}
+
+export interface Scenario {
+  id: string
+  nameKey: string
+  descKey: string
+  nodes: NetNode[]
+  links: NetLink[]
+  packets: PacketSpec[]
+}
+
+export interface SimState {
+  /** current time in ticks (float while playing, integer after step/reset) */
+  time: number
+  playing: boolean
+  speed: number
+  scenario: Scenario
+  duration: number
+}
