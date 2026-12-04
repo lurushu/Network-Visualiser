@@ -18,7 +18,7 @@ npm run build    # tsc -b && vite build  ->  dist/
 | Bölüm | İçerik |
 |---|---|
 | Sol | Modül menüsü, TR/EN geçişi, klavye kısayolları |
-| Orta | SVG ağ haritası: yakınlaştırma/kaydırma, "Sığdır", düğüm sürükleme, olay günlüğü, switch MAC ve router yönlendirme tabloları, cwnd grafiği |
+| Orta | SVG ağ haritası: yakınlaştırma/kaydırma, "Sığdır", düğüm sürükleme, olay günlüğü, switch MAC ve router yönlendirme tabloları, cwnd grafiği, darboğaz bağlantılarda canlı kuyruk göstergesi |
 | Sağ | Oynat/Duraklat, adım, sıfırla, hız (0.25x–4x), zaman kaydırıcısı, senaryolar, paket/akış oluşturucu, JSON içe/dışa aktarma, Paket İnceleyici |
 
 **Klavye:** `Space` oynat/duraklat · `R` sıfırla · `←` `→` adım geri/ileri. Topoloji düzenleme modunda `Delete` seçileni siler, `Esc` seçimi temizler.

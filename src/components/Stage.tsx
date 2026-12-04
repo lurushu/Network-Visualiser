@@ -7,6 +7,7 @@ import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
 import { eventsOf, protocolColor, sim, visiblePackets } from '../engine/simulation'
 import { tcpStates } from '../engine/tcp'
+import { queueDepth } from '../engine/queue'
 import type { NodeKind } from '../engine/types'
 
 type Sel = { type: 'node' | 'link'; id: string } | null
@@ -159,6 +160,23 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
                   strokeWidth={2}
                   strokeDasharray={l.latency || l.loss || l.serviceTicks ? '6 4' : undefined}
                 />
+                {l.serviceTicks !== undefined && (() => {
+                  const limit = l.queueLimit ?? 8
+                  const depth = queueDepth(scenario, l, time)
+                  const w = 8, gap = 2
+                  const x0 = (a.x + b.x) / 2 - (limit * (w + gap) - gap) / 2
+                  return (
+                    <g aria-label={`queue ${depth}/${limit}`}>
+                      {Array.from({ length: limit }, (_, i) => (
+                        <rect
+                          key={i} x={x0 + i * (w + gap)} y={(a.y + b.y) / 2 + 8} width={w} height={8} rx={1.5}
+                          fill={i < depth ? (depth >= limit ? '#f87171' : '#f5a524') : 'none'}
+                          stroke={i < depth ? 'none' : '#4a4a54'}
+                        />
+                      ))}
+                    </g>
+                  )
+                })()}
                 {edit && (
                   <line
                     x1={a.x} y1={a.y} x2={b.x} y2={b.y}
