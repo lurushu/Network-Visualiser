@@ -188,12 +188,29 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
     while (next <= f.segments && next < base + inFlightLimit()) send(next++, now)
   }
   let closed = false
-  /** Four-way teardown, lossless like the handshake: FIN, ACK, FIN, ACK. The sender closes first. */
+  /**
+   * One request/response pair of the teardown (FIN then its ACK). Unlike the handshake these can
+   * be lost: when either is, the side that sent the request retransmits it after the RTO (the
+   * peer simply answers again), up to MAX_TX times. Returns the tick the pair completed, or
+   * undefined if it gave up.
+   */
+  const exchange = (name: [string, string], req: [string[], string, string], rsp: [string[], string, string], start: number): number | undefined => {
+    let t = start
+    for (let k = 0; k < MAX_TX; k++) {
+      const sfx = k === 0 ? '' : `-r${k}`
+      const note = k === 0 ? '' : ` (retransmission #${k})`
+      const reqAt = launch(make(`${f.id}-${name[0]}${sfx}`, req[0], t, req[0] === path, req[1], req[2] + note))
+      const rspAt = reqAt === undefined ? undefined : launch(make(`${f.id}-${name[1]}${sfx}`, rsp[0], reqAt, rsp[0] === path, rsp[1], rsp[2] + note))
+      if (rspAt !== undefined) return rspAt
+      t += rto // the requester's timer fires
+    }
+    return undefined
+  }
+  /** Four-way teardown: FIN / ACK, then the receiver's FIN / ACK. The sender closes first. */
   const teardown = (now: number) => {
-    const finAt = launch(make(`${f.id}-fin`, path, now, true, 'FIN, ACK', 'FIN: sender has no more data'), true)!
-    const finAckAt = launch(make(`${f.id}-finack`, back, finAt, false, 'ACK', 'ACK of the FIN'), true)!
-    const fin2At = launch(make(`${f.id}-fin2`, back, finAckAt + 1, false, 'FIN, ACK', 'FIN: receiver closes its side'), true)!
-    launch(make(`${f.id}-lastack`, path, fin2At, true, 'ACK', 'Final ACK'), true)
+    const half = exchange(['fin', 'finack'], [path, 'FIN, ACK', 'FIN: sender has no more data'], [back, 'ACK', 'ACK of the FIN'], now)
+    if (half === undefined) return // gave up: the connection stays half-open
+    exchange(['fin2', 'lastack'], [back, 'FIN, ACK', 'FIN: receiver closes its side'], [path, 'ACK', 'Final ACK'], half + 1)
   }
   const sendAck = (a: number, now: number) => {
     const p = make(`${f.id}-ack${++acks}`, back, now, false, 'ACK', `ack=${a}${a === lastAck ? ' (dup)' : ''}`)

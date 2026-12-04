@@ -57,3 +57,42 @@ describe('FIN teardown on flows', () => {
     expect(parseScenario(JSON.stringify(json))).toEqual({ error: 'flows[0].close only applies to TCP flows' })
   })
 })
+
+describe('FIN teardown under loss', () => {
+  const lossy = (loss: number): Scenario => ({ ...placeholderScenario, links: placeholderScenario.links.map((l) => ({ ...l, loss })) })
+  const at = (loss: number, seed: number) => expandFlows({ ...lossy(loss), packets: [], flows: [flow({ close: true, segments: 2, window: 2 })] }, seed)
+  const teardownIds = (s: Scenario) => s.packets.map((p) => p.id).filter((id) => /^f-(fin|finack|fin2|lastack)/.test(id))
+  const completed = (s: Scenario) => s.packets.some((p) => p.id.startsWith('f-lastack') && p.dropAtHop === undefined)
+
+  it('a lost FIN is retransmitted after the RTO and the connection still closes', () => {
+    const seeds = Array.from({ length: 300 }, (_, i) => i + 1)
+    const hit = seeds.map((sd) => at(0.25, sd)).find((s) => s.packets.some((p) => p.id === 'f-fin-r1') && completed(s))
+    expect(hit, 'some seed loses the first FIN yet closes').toBeDefined()
+    const first = hit!.packets.find((p) => p.id === 'f-fin')!
+    const retry = hit!.packets.find((p) => p.id === 'f-fin-r1')!
+    expect(first.dropAtHop).toBeDefined()
+    expect(retry.start).toBeGreaterThan(first.start)
+    expect(retry.headers.payload).toContain('retransmission #1')
+    expect(tcpStates(hit!, 9999)).toMatchObject({ pc1: 'TIME_WAIT', srv: 'CLOSED' })
+  })
+  it('a lost final ACK makes the receiver resend its FIN and the sender answers again', () => {
+    const hit = Array.from({ length: 400 }, (_, i) => at(0.25, i + 1)).find((s) => s.packets.some((p) => p.id === 'f-lastack' && p.dropAtHop !== undefined) && s.packets.some((p) => p.id === 'f-fin2-r1'))
+    expect(hit, 'some seed loses the first last-ACK').toBeDefined()
+    expect(hit!.packets.find((p) => p.id === 'f-fin2-r1')!.path[0]).toBe('srv') // the receiver retransmits, not the sender
+  })
+  it('gives up after MAX_TX attempts and leaves the connection half-closed', () => {
+    const hit = Array.from({ length: 600 }, (_, i) => at(0.55, i + 1)).find((s) => s.packets.some((p) => p.id === 'f-fin')
+      && ['', '-r1', '-r2', '-r3'].every((x) => s.packets.some((p) => p.id === `f-fin${x}`) && s.packets.find((p) => p.id === `f-fin${x}`)!.dropAtHop !== undefined || s.packets.some((p) => p.id === `f-finack${x}` && p.dropAtHop !== undefined)))
+    expect(hit, 'some seed exhausts the FIN retries').toBeDefined()
+    expect(hit!.packets.some((p) => p.id === 'f-fin-r4')).toBe(false) // never more than MAX_TX attempts
+    expect(hit!.packets.some((p) => p.id.startsWith('f-fin2'))).toBe(false)
+    expect(tcpStates(hit!, 9999).pc1).not.toBe('TIME_WAIT')
+  })
+  it('is deterministic per seed and never exceeds MAX_TX attempts of any teardown packet', () => {
+    for (let sd = 1; sd <= 80; sd++) {
+      const a = teardownIds(at(0.4, sd)), b = teardownIds(at(0.4, sd))
+      expect(a).toEqual(b)
+      expect(a.every((id) => !/-r[4-9]$/.test(id))).toBe(true)
+    }
+  })
+})
