@@ -239,3 +239,14 @@ test('a transfer started with "Close with FIN" ends in TIME_WAIT / CLOSED', asyn
   await expect(stage(page).getByText('TIME_WAIT')).toBeVisible()
   await expect(stage(page).getByText('CLOSED')).toBeVisible()
 })
+
+test('TLS scenario: ClientHello is inspectable and the TCP module lists it', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP & Transport' }).click()
+  await scenarioButton(page, /TLS 1\.3 handshake/).click()
+  for (let i = 0; i < 19; i++) await page.getByRole('button', { name: 'Step', exact: true }).click()
+  await page.getByRole('button', { name: 'Packet tls-clienthello' }).focus()
+  await page.keyboard.press('Enter')
+  const insp = page.getByRole('region', { name: 'Packet Inspector' })
+  await expect(insp.getByText('443').first()).toBeVisible()
+  await expect(insp.getByText(/ClientHello/)).toBeVisible()
+})

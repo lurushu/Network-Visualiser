@@ -173,6 +173,29 @@ export const natScenario: Scenario = {
   ],
 }
 
+/** TLS 1.3 over TCP: the TCP handshake, then one round trip of TLS, then encrypted application data. */
+const FWD = ['pc1', 'sw', 'rt', 'srv'], BACK = [...FWD].reverse()
+const tls = (id: string, fwd: boolean, start: number, flags: string, payload: string): PacketSpec =>
+  mk(id, fwd ? FWD : BACK, start, fwd ? A : S, fwd ? S : A, fwd ? [49400, 443, flags] : [443, 49400, flags], 'TCP', payload)
+
+export const tlsScenario: Scenario = {
+  id: 'tls',
+  nameKey: 'scenario.tls.name',
+  descKey: 'scenario.tls.desc',
+  nodes: lan,
+  links: lanLinks,
+  packets: [
+    tls('tls-syn', true, 0, 'SYN', 'TCP SYN to port 443'),
+    tls('tls-synack', false, 6, 'SYN, ACK', 'TCP SYN-ACK'),
+    tls('tls-ack', true, 12, 'ACK', 'TCP ACK: the TCP connection is up, TLS has not started yet'),
+    tls('tls-clienthello', true, 18, 'PSH, ACK', 'TLS ClientHello: versions, cipher suites, key share (x25519), SNI example.com'),
+    tls('tls-serverhello', false, 24, 'PSH, ACK', 'TLS ServerHello (key share) + EncryptedExtensions + Certificate + Finished: everything after ServerHello is already encrypted'),
+    tls('tls-finished', true, 30, 'PSH, ACK', 'TLS Finished: client verified the certificate and derived the keys'),
+    tls('tls-request', true, 36, 'PSH, ACK', 'Application data (encrypted): GET / HTTP/1.1'),
+    tls('tls-response', false, 42, 'PSH, ACK', 'Application data (encrypted): HTTP/1.1 200 OK'),
+  ],
+}
+
 export const dnsScenario: Scenario = {
   id: 'dns',
   nameKey: 'scenario.dns.name',
@@ -361,4 +384,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, tlsScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario]
