@@ -1,0 +1,96 @@
+# Network & Packet Visualizer
+
+İnteraktif ağ ve paket simülatörü: paketlerin düğümler arasında akışını, switch/router tablolarını ve TCP davranışını (el sıkışma, kayan pencere, yeniden gönderim, tıkanıklık kontrolü) adım adım izleyip inceleyebilirsiniz. Arayüz TR/EN destekli, koyu temalı bir geliştirici aracı görünümündedir.
+
+Vite + React 19 + TypeScript (strict) + Tailwind CSS v4. Çalışma zamanında başka bağımlılık yoktur.
+
+## Çalıştırma
+
+```bash
+npm install
+npm run dev      # geliştirme sunucusu
+npm test         # vitest, motorun birim testleri
+npm run build    # tsc -b && vite build  ->  dist/
+```
+
+## Arayüz
+
+| Bölüm | İçerik |
+|---|---|
+| Sol | Modül menüsü, TR/EN geçişi, klavye kısayolları |
+| Orta | SVG ağ haritası: yakınlaştırma/kaydırma, "Sığdır", düğüm sürükleme, olay günlüğü, switch MAC ve router yönlendirme tabloları, cwnd grafiği |
+| Sağ | Oynat/Duraklat, adım, sıfırla, hız (0.25x–4x), zaman kaydırıcısı, senaryolar, paket/akış oluşturucu, JSON içe/dışa aktarma, Paket İnceleyici |
+
+**Klavye:** `Space` oynat/duraklat · `R` sıfırla · `←` `→` adım geri/ileri. Topoloji düzenleme modunda `Delete` seçileni siler, `Esc` seçimi temizler.
+
+**Paket İnceleyici:** bir pakete (veya olay günlüğündeki satıra) tıklayın; seçim yoksa son paket gösterilir. L2/L3/L4 başlıkları, payload özeti ve sadeleştirilmiş bir hex görünümü içerir.
+
+**Topoloji düzenleme:** sahnede "Topolojiyi düzenle" ile düğüm (host, switch, router, sunucu) ekleyin, bağlayın, silin. Seçili düğümün adı ile seçili bağlantının gecikme, kayıp yüzdesi, hizmet süresi ve kuyruk sınırı özellik panelinden değiştirilir. Düğüm konumları senaryo başına `localStorage`'a kaydedilir; topoloji değişiklikleri kaydedilmez, kalıcı olması için JSON'a aktarın.
+
+## Hazır senaryolar
+
+Temel LAN → Web · ARP çözümleme · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı
+
+## Simülasyon modeli
+
+Her şey **tek bir ortak zaman çizelgesinden** (tick) türetilir. Senaryo, hangi paketin ne zaman hangi yoldan gittiğini tanımlar; paket konumu, olay günlüğü, tablolar ve TCP durumu `time` değerinin saf fonksiyonlarıdır. Bu yüzden geri sarma, kaydırıcıyla atlama ve adım adım ilerleme tutarlıdır.
+
+```
+yazılmış senaryo ──► resolveLoss (tohumlu bağlantı kaybı + TCP yeniden gönderim)
+                 └─► expandFlows (olay güdümlü TCP akışları: pencere, ACK, RTO, cwnd, kuyruk)
+                          │
+                          ▼
+                 simüle edilen senaryo ──► arayüz (zamana göre saf türetmeler)
+```
+
+- **Bağlantı özellikleri:** `latency` (tick), `loss` (olasılık), `serviceTicks` + `queueLimit` (darboğaz: paketler kuyrukta bekler, kuyruk dolunca atılır).
+- **Rastgelelik tohumludur:** aynı tohum aynı kayıpları verir; "Yeni seed" yalnızca kayıplı bağlantısı olan senaryolarda görünür.
+- **TCP akışı (`flow.ts`):** kayıpsız el sıkışma, kümülatif ACK, 3 yinelenen ACK'te hızlı yeniden gönderim, RTO, segment başına en fazla 4 gönderim. `congestion: true` ile Reno benzeri slow start / tıkanıklıktan kaçınma; kayıp döneminde cwnd bir kez düşer.
+- **Tablolar:** switch MAC öğrenmesi, router için en uzun önek eşleşmesi ve rota başına paket sayacı.
+
+### Bilinen sınırlar
+
+- Hızlı kurtarma (fast recovery) sadeleştirilmiştir; SACK, gecikmeli ACK ve eşzamanlı kapanış yoktur.
+- Kuyruklar akış başına hesaplanır: aynı darboğazı kullanan iki akış birbirinin kuyruğunu doldurmaz, dolayısıyla akışlar arası adil paylaşım modellenmez. Kuyruklanma yalnızca akış paketlerine uygulanır (el yazısı paketler ve el sıkışma etkilenmez).
+- Hex görünümü örnekleyicidir: IP checksum 0'dır, ARP yalnızca Ethernet başlığı + payload içerir.
+- Akışta FIN ile kapanış yoktur (yalnızca "Tam TCP oturumu" senaryosunda el yazısı olarak vardır).
+
+## Senaryo JSON biçimi
+
+"JSON dışa aktar" yazılmış senaryoyu (düğüm konumları, eklenen paketler ve akışlar dahil) indirir; üretilen yeniden gönderimler ve cwnd izi dosyaya girmez. "JSON içe aktar" dosyayı doğrular ve alanı belirten bir hata mesajı verir (bilinmeyen düğüm, bağlantısız hop, aralık dışı değer, yinelenen kimlik vb.).
+
+```jsonc
+{
+  "format": "network-visualiser/scenario",
+  "version": 1,
+  "scenario": {
+    "id": "my-lab",
+    "name": "My lab",
+    "nodes": [{ "id": "a", "label": "A", "kind": "host", "x": 100, "y": 100, "ip": "10.0.0.1" }],
+    "links": [{ "id": "k1", "a": "a", "b": "b", "latency": 4, "loss": 0.1, "serviceTicks": 3, "queueLimit": 5 }],
+    "packets": [],
+    "flows": [{ "id": "f", "src": "a", "dst": "b", "segments": 20, "window": 8, "start": 0, "congestion": true }]
+  }
+}
+```
+
+## Kod yapısı
+
+```
+src/engine/      simülasyon motoru (React'ten bağımsız, vitest ile test edilir)
+  simulation.ts  ortak zaman çizelgesi, oynatma, olaylar, düzenleme işlemleri
+  flow.ts        olay güdümlü TCP akışı (pencere, ACK, cwnd, kuyruk)
+  loss.ts        tohumlu kayıp + yeniden gönderim
+  tcp.ts         TCP durum makinesi
+  tables.ts      MAC öğrenme, en uzun önek eşleşmesi
+  topology.ts    düğüm/bağlantı ekleme, silme, özellik düzenleme
+  builder.ts     özel paket ve akış oluşturma, en kısa yol
+  serialize.ts   senaryo JSON dışa/içe aktarma ve doğrulama
+  layout.ts      düğüm konumlarının kalıcılığı
+src/components/  sahne, kontrol paneli, inceleyici ve diğer arayüz parçaları
+src/i18n/        TR/EN sözlüğü (tüm arayüz metinleri buradan gelir)
+```
+
+## Dağıtım
+
+`.github/workflows/ci.yml` her push ve pull request'te test + build çalıştırır. `.github/workflows/pages.yml` `main` push'unda GitHub Pages'e yayın yapar; bunun çalışması için depoda **Settings → Pages → Source: GitHub Actions** seçilmelidir.
