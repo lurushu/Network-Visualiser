@@ -36,27 +36,63 @@ export const rows = (t: Table): RipRow[] => [...t.values()].sort((a, b) => a.pre
 const MULTICAST_MAC = '01:00:5e:00:00:09'
 const macOf = (n: NetNode) => `aa:00:00:00:${(n.id.charCodeAt(1) || 0).toString(16).padStart(2, '0')}:01`
 
+/** Ticks without hearing from a neighbour over a dead link before its routes are dropped (RIP's timeout timer). */
+export const RIP_TIMEOUT = 12
+
+const linkBetween = (links: NetLink[], a: string, b: string) => links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))
+const isDown = (l: NetLink | undefined, t: number) => l?.downAt !== undefined && t >= l.downAt
+
+/**
+ * A router's table at time t, replayed from the update packets that have arrived by then. Routes
+ * learned through a neighbour are dropped RIP_TIMEOUT ticks after the link to it went down.
+ * Pure (no simulation.ts import): the update generator below uses it too, so there is a single
+ * definition of "what a router knows at time t".
+ */
+export function ripTableAt(nodes: NetNode[], links: NetLink[], packets: PacketSpec[], routerId: string, t: number): RipRow[] {
+  const node = nodes.find((n) => n.id === routerId)
+  if (!node) return []
+  const table = initial(node)
+  type Event = { at: number; order: number; apply: () => void }
+  const events: Event[] = []
+  for (const p of packets) {
+    if (!p.rip || p.path[1] !== routerId || p.dropAtHop !== undefined) continue
+    const link = linkBetween(links, p.path[0], routerId)
+    events.push({ at: p.start + (link?.latency ?? p.hopTicks), order: 0, apply: () => learn(table, p.path[0], p.rip!.routes) })
+  }
+  for (const l of links) {
+    if (l.downAt === undefined || (l.a !== routerId && l.b !== routerId)) continue
+    const nb = l.a === routerId ? l.b : l.a
+    events.push({
+      at: l.downAt + RIP_TIMEOUT,
+      order: 1, // after updates that arrive at the same tick
+      apply: () => { for (const [k, v] of table) if (v.via === nb) table.delete(k) },
+    })
+  }
+  for (const e of events.filter((x) => x.at <= t).sort((x, y) => x.at - y.at || x.order - y.order)) e.apply()
+  return rows(table)
+}
+
 /**
  * RIP-style periodic updates between directly linked routers. Every `period` ticks each router
  * sends its table to each neighbour (split horizon: routes learned from a neighbour are not
- * advertised back to it). Rounds are synchronous: a round's updates carry the tables as they
- * were when the round began.
+ * advertised back to it); nothing is sent over a link that is down. A round's updates carry the
+ * tables as they were when the round began.
  */
 export function ripUpdates(nodes: NetNode[], links: NetLink[], rounds: number, period: number): PacketSpec[] {
   const routers = nodes.filter((n) => n.kind === 'router' && n.ip)
-  const tables = new Map(routers.map((n) => [n.id, initial(n)]))
   const neighbours = (id: string) =>
     links.flatMap((l) => (l.a === id ? [l.b] : l.b === id ? [l.a] : [])).filter((x) => routers.some((r) => r.id === x))
   const out: PacketSpec[] = []
   for (let k = 0; k < rounds; k++) {
     const start = k * period
-    const sent: { to: string; from: string; routes: RipRoute[] }[] = []
+    const round: PacketSpec[] = []
     for (const r of routers) {
+      const known = ripTableAt(nodes, links, out, r.id, start)
       for (const nb of neighbours(r.id)) {
-        const routes = rows(tables.get(r.id)!).filter((x) => x.via !== nb).map(({ prefix, metric }) => ({ prefix, metric }))
+        if (isDown(linkBetween(links, r.id, nb), start)) continue
+        const routes = known.filter((x) => x.via !== nb).map(({ prefix, metric }) => ({ prefix, metric }))
         if (!routes.length) continue
-        sent.push({ to: nb, from: r.id, routes })
-        out.push({
+        round.push({
           id: `rip-${k + 1}-${r.id}-${nb}`,
           path: [r.id, nb],
           start,
@@ -71,7 +107,7 @@ export function ripUpdates(nodes: NetNode[], links: NetLink[], rounds: number, p
         })
       }
     }
-    for (const u of sent) learn(tables.get(u.to)!, u.from, u.routes)
+    out.push(...round) // every table in this round was read before any of its updates existed
   }
   return out
 }

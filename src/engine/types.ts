@@ -36,6 +36,8 @@ export interface NetLink {
   serviceTicks?: number
   /** max packets queued or in service on a bottleneck link (default 8); more are dropped */
   queueLimit?: number
+  /** the link stops carrying traffic from this tick on (RIP only: routers notice after RIP_TIMEOUT) */
+  downAt?: number
 }
 
 export interface PacketHeaders {

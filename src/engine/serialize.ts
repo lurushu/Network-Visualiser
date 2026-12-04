@@ -44,6 +44,7 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
     if (!isObj(l) || !isStr(l.id) || !isStr(l.a) || !isStr(l.b)) return { error: `links[${i}] needs id, a, b` }
     if (!nodeIds.has(l.a) || !nodeIds.has(l.b)) return { error: `links[${i}] references an unknown node` }
     if (l.latency !== undefined && !(isNum(l.latency) && l.latency > 0)) return { error: `links[${i}].latency must be > 0` }
+    if (l.downAt !== undefined && !(isNum(l.downAt) && l.downAt >= 0)) return { error: `links[${i}].downAt must be >= 0` }
     if (l.loss !== undefined && !(isNum(l.loss) && l.loss >= 0 && l.loss <= 1)) return { error: `links[${i}].loss must be 0..1` }
     if (l.serviceTicks !== undefined && !(isNum(l.serviceTicks) && l.serviceTicks > 0)) return { error: `links[${i}].serviceTicks must be > 0` }
     if (l.queueLimit !== undefined && !(isNum(l.queueLimit) && Number.isInteger(l.queueLimit) && l.queueLimit >= 1))

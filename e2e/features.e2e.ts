@@ -261,7 +261,9 @@ test('RIP scenario: tables start with one row and converge to shortest paths', a
   await page.getByRole('button', { name: 'Play' }).click()
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 })
   await expect(r1.getByText('10.4.0.0/24')).toBeVisible()
-  await expect(r1.getByRole('row', { name: /10\.4\.0\.0\/24 m3 → r3/ })).toBeVisible()
+  // the R1-R3 shortcut died at tick 20: R1 now reaches R4 the long way round, via R2
+  await expect(r1.getByRole('row', { name: /10\.4\.0\.0\/24 m4 → r2/ })).toBeVisible()
+  await expect(stage(page).locator('line[stroke="#f87171"]')).toHaveCount(1) // the dead link is drawn red
   // regression: the fitted network must not hide under the tables overlay (the leftmost router used to)
   const tables = (await page.getByRole('heading', { name: /RIP table · R4/ }).boundingBox())!
   for (const n of ['R1', 'R2', 'R3', 'R4']) {

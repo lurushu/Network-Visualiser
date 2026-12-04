@@ -1,6 +1,6 @@
 import type { Route, Scenario } from './types'
 import { arrivalAt, lastHop } from './simulation'
-import { initial, learn, rows, type RipRow } from './rip'
+import { ripTableAt, type RipRow } from './rip'
 
 export interface MacEntry {
   mac: string
@@ -92,16 +92,7 @@ export function natTable(s: Scenario, routerId: string, t: number): NatRow[] {
   return [...rows.values()]
 }
 
-/** A router's RIP table at time t, replayed from the update packets that have arrived by then. */
+/** A router's RIP table at time t (see ripTableAt: replayed from the update packets and link failures). */
 export function ripTable(s: Scenario, routerId: string, t: number): RipRow[] {
-  const node = s.nodes.find((n) => n.id === routerId)
-  if (!node) return []
-  const table = initial(node)
-  const arrivals = s.packets
-    .filter((p) => p.rip && p.path[p.path.length - 1] === routerId && lastHop(p) === p.path.length - 1)
-    .map((p) => ({ p, at: arrivalAt(s, p, p.path.length - 1) }))
-    .filter((x) => x.at <= t)
-    .sort((a, b) => a.at - b.at)
-  for (const { p } of arrivals) learn(table, p.path[0], p.rip!.routes)
-  return rows(table)
+  return ripTableAt(s.nodes, s.links, s.packets, routerId, t)
 }

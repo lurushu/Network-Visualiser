@@ -396,7 +396,7 @@ const ripLinks: Scenario['links'] = [
   { id: 'k1', a: 'r1', b: 'r2' },
   { id: 'k2', a: 'r2', b: 'r3' },
   { id: 'k3', a: 'r3', b: 'r4' },
-  { id: 'k4', a: 'r1', b: 'r3' }, // shortcut: R1 reaches R3 (and R4 behind it) in fewer hops than via R2
+  { id: 'k4', a: 'r1', b: 'r3', downAt: 20 }, // shortcut: it fails at tick 20; see RIP_TIMEOUT: R1 reaches R3 (and R4 behind it) in fewer hops than via R2
 ]
 export const ripScenario: Scenario = {
   id: 'rip',
@@ -404,7 +404,7 @@ export const ripScenario: Scenario = {
   descKey: 'scenario.rip.desc',
   nodes: ripNodes,
   links: ripLinks,
-  packets: ripUpdates(ripNodes, ripLinks, 4, 8),
+  packets: ripUpdates(ripNodes, ripLinks, 8, 8),
 }
 
 export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, tlsScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario]

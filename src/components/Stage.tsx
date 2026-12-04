@@ -188,9 +188,9 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
               <g key={l.id}>
                 <line
                   x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                  stroke={sel?.type === 'link' && sel.id === l.id ? '#3ecf8e' : '#3a3a42'}
+                  stroke={sel?.type === 'link' && sel.id === l.id ? '#3ecf8e' : l.downAt !== undefined && time >= l.downAt ? '#f87171' : '#3a3a42'}
                   strokeWidth={2}
-                  strokeDasharray={l.latency || l.loss || l.serviceTicks ? '6 4' : undefined}
+                  strokeDasharray={(l.downAt !== undefined && time >= l.downAt) || l.latency || l.loss || l.serviceTicks ? '6 4' : undefined}
                 />
                 {l.serviceTicks !== undefined && (() => {
                   const limit = l.queueLimit ?? 8
