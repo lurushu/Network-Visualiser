@@ -2,12 +2,13 @@ import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
 import { SPEEDS, sim } from '../engine/simulation'
 import { scenarios } from '../engine/scenarios'
+import PacketBuilder from './PacketBuilder'
 import PacketInspector from './PacketInspector'
 
 const btn =
   'rounded-md border border-line bg-raised px-3 py-1.5 text-xs font-medium text-fg hover:border-[#3a3a42] disabled:opacity-40'
 
-export default function ControlPanel({ selected }: { selected: string | null }) {
+export default function ControlPanel({ selected, onSelect }: { selected: string | null; onSelect: (id: string) => void }) {
   const { t } = useI18n()
   const { playing, speed, time, duration, scenario } = useSimulation()
   return (
@@ -81,6 +82,8 @@ export default function ControlPanel({ selected }: { selected: string | null }) 
             ))}
           </ul>
         </div>
+
+        <PacketBuilder onCreated={onSelect} />
       </div>
 
       <PacketInspector selected={selected} />

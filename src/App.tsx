@@ -28,7 +28,7 @@ export default function App() {
     <div className="grid h-full grid-cols-[220px_1fr_340px] text-sm">
       <Sidebar />
       <Stage selected={selected} onSelect={setSelected} />
-      <ControlPanel selected={selected} />
+      <ControlPanel selected={selected} onSelect={setSelected} />
     </div>
   )
 }

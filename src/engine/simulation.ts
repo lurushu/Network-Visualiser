@@ -1,5 +1,6 @@
 import type { PacketSpec, Scenario, SimState } from './types'
 import { placeholderScenario, scenarios } from './scenarios'
+import { buildPacket, type PacketRequest } from './builder'
 import { clearPositions, savePositions, withSavedPositions } from './layout'
 
 /** Ticks advanced per real second at 1x speed. */
@@ -161,6 +162,16 @@ class Simulation {
     if (!original) return
     clearPositions(original.id)
     this.set({ scenario: original })
+  }
+  /** Append a user-built packet at the current tick; returns an error key on failure. */
+  addPacket = (req: Omit<PacketRequest, 'start'>): { id: string } | { error: string } => {
+    const { scenario, time } = this.state
+    const id = `c${scenario.packets.filter((p) => p.id.startsWith('c')).length + 1}`
+    const r = buildPacket(scenario, { ...req, start: Math.ceil(time) }, id)
+    if ('error' in r) return r
+    const next = { ...scenario, packets: [...scenario.packets, r.packet] }
+    this.set({ scenario: next, duration: durationOf(next) })
+    return { id }
   }
   setSpeed = (speed: number) => this.set({ speed })
   loadScenario = (scenario: Scenario) => {
