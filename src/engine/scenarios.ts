@@ -103,4 +103,18 @@ export const dnsScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario]
+export const tcpLossScenario: Scenario = {
+  id: 'tcp-loss',
+  nameKey: 'scenario.loss.name',
+  descKey: 'scenario.loss.desc',
+  nodes: lan,
+  links: lanLinks,
+  packets: [
+    { ...mk('syn-1', ['pc1', 'sw', 'rt', 'srv'], 0, A, S, [49154, 80, 'SYN'], 'TCP', 'SYN (lost at the router)'), dropAtHop: 2 },
+    mk('syn-2', ['pc1', 'sw', 'rt', 'srv'], 10, A, S, [49154, 80, 'SYN'], 'TCP', 'SYN retransmission after timeout'),
+    mk('synack', ['srv', 'rt', 'sw', 'pc1'], 17, S, A, [80, 49154, 'SYN, ACK'], 'TCP', 'SYN-ACK'),
+    mk('ack', ['pc1', 'sw', 'rt', 'srv'], 24, A, S, [49154, 80, 'ACK'], 'TCP', 'ACK — connection established'),
+  ],
+}
+
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario]

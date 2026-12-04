@@ -20,7 +20,11 @@ export default function EventLog({ onSelect }: { onSelect: (id: string) => void 
               <button onClick={() => onSelect(e.packetId)} className="flex w-full gap-2 text-left hover:text-white">
                 <span className="w-8 text-muted">t={e.tick}</span>
                 <span style={{ color: protocolColor(e.protocol) }}>{e.protocol}</span>
-                <span className="text-muted">{e.from} → {e.to}</span>
+                {e.kind === 'drop' ? (
+                  <span className="text-red-400">✕ {t('log.drop')} {e.to}</span>
+                ) : (
+                  <span className="text-muted">{e.from} → {e.to}</span>
+                )}
               </button>
             </li>
           ))}

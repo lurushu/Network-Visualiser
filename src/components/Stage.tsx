@@ -3,7 +3,8 @@ import SwitchTables from './SwitchTables'
 import EventLog from './EventLog'
 import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
-import { protocolColor, sim, visiblePackets } from '../engine/simulation'
+import { eventsOf, protocolColor, sim, visiblePackets } from '../engine/simulation'
+import { tcpStates } from '../engine/tcp'
 
 interface View { x: number; y: number; k: number }
 
@@ -52,6 +53,8 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
 
   const node = (id: string) => scenario.nodes.find((n) => n.id === id)!
   const packets = visiblePackets(scenario, time)
+  const tcp = tcpStates(scenario, time)
+  const drops = eventsOf(scenario).filter((e) => e.kind === 'drop' && time >= e.tick && time < e.tick + 4)
 
   return (
     <main className="relative min-w-0 overflow-hidden bg-bg">
@@ -106,8 +109,21 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
               <rect x={-32} y={-22} width={64} height={44} rx={8} fill="#17171a" stroke="#4a4a54" />
               <text y={-2} textAnchor="middle" fill="#ededef" fontSize={12} fontWeight={600}>{n.label}</text>
               <text y={13} textAnchor="middle" fill="#8b8b93" fontSize={9} fontFamily="monospace">{n.ip ?? n.kind}</text>
+              {tcp[n.id] && (
+                <text y={38} textAnchor="middle" fill={tcp[n.id] === 'ESTABLISHED' ? '#3ecf8e' : '#f5a524'} fontSize={10} fontFamily="monospace">
+                  {tcp[n.id]}
+                </text>
+              )}
             </g>
           ))}
+          {drops.map((d) => {
+            const n = node(d.to)
+            return (
+              <text key={`${d.packetId}-x`} x={n.x} y={n.y - 30} textAnchor="middle" fill="#f87171" fontSize={22} fontWeight={700}>
+                ✕
+              </text>
+            )
+          })}
           {packets.map((p) => (
             <circle
               key={p.spec.id}

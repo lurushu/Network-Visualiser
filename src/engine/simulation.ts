@@ -5,8 +5,11 @@ import { placeholderScenario } from './scenarios'
 export const TICKS_PER_SEC = 2
 export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const
 
+/** Index of the last node the packet actually reaches. */
+export const lastHop = (p: PacketSpec) => p.dropAtHop ?? p.path.length - 1
+
 export const durationOf = (s: Scenario) =>
-  Math.max(0, ...s.packets.map((p) => p.start + p.hopTicks * (p.path.length - 1)))
+  Math.max(0, ...s.packets.map((p) => p.start + p.hopTicks * lastHop(p)))
 
 export interface PacketView {
   spec: PacketSpec
@@ -19,8 +22,9 @@ export function visiblePackets(s: Scenario, t: number): PacketView[] {
   const out: PacketView[] = []
   for (const p of s.packets) {
     const prog = (t - p.start) / p.hopTicks
-    if (prog < 0 || prog > p.path.length - 1) continue
-    const i = Math.min(Math.floor(prog), p.path.length - 2)
+    const last = lastHop(p)
+    if (prog < 0 || prog > last || last === 0) continue
+    const i = Math.min(Math.floor(prog), last - 1)
     const f = prog - i
     const a = s.nodes.find((n) => n.id === p.path[i])
     const b = s.nodes.find((n) => n.id === p.path[i + 1])
@@ -41,6 +45,7 @@ export const protocolColor = (proto: string) =>
   ({ TCP: '#3ecf8e', UDP: '#4c9aff', ICMP: '#f5a524', ARP: '#c678dd', DNS: '#ff6b81' })[proto] ?? '#8b8b93'
 
 export interface SimEvent {
+  kind: 'hop' | 'drop'
   tick: number
   packetId: string
   from: string
@@ -52,7 +57,8 @@ export interface SimEvent {
 export function eventsOf(s: Scenario): SimEvent[] {
   return s.packets
     .flatMap((p) =>
-      p.path.slice(1).map((to, i) => ({
+      p.path.slice(1, lastHop(p) + 1).map((to, i) => ({
+        kind: (p.dropAtHop === i + 1 ? 'drop' : 'hop') as 'hop' | 'drop',
         tick: p.start + p.hopTicks * (i + 1),
         packetId: p.id,
         from: p.path[i],

@@ -37,6 +37,8 @@ export interface PacketSpec {
   start: number
   /** ticks needed per hop */
   hopTicks: number
+  /** index in `path` of the node where the packet is lost (never forwarded further) */
+  dropAtHop?: number
   headers: PacketHeaders
 }
 
