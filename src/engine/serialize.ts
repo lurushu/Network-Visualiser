@@ -66,6 +66,11 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
     if (p.dropAtHop !== undefined && !(isNum(p.dropAtHop) && Number.isInteger(p.dropAtHop) && p.dropAtHop >= 1 && p.dropAtHop < p.path.length))
       return { error: `packets[${i}].dropAtHop is out of range` }
     if (p.dropReason !== undefined && p.dropReason !== 'ttl') return { error: `packets[${i}].dropReason must be "ttl"` }
+    if (p.rip !== undefined) {
+      const r = p.rip
+      if (!isObj(r) || !Array.isArray(r.routes) || !r.routes.every((x) => isObj(x) && isStr(x.prefix) && isNum(x.metric) && x.metric >= 1 && x.metric <= 16))
+        return { error: `packets[${i}].rip.routes needs prefix and metric 1..16` }
+    }
     if (p.nat !== undefined) {
       const n = p.nat
       if (!isObj(n) || !isStr(n.router) || !nodeIds.has(n.router) || (n.dir !== 'out' && n.dir !== 'in') || !isStr(n.inside) || !isStr(n.outside))

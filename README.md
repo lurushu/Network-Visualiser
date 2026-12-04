@@ -38,7 +38,7 @@ npm run e2e      # Playwright uçtan uca testleri (üretim paketini bir tarayıc
 
 Sol menüdeki modül, sağ paneldeki senaryo listesini süzer ve seçilince o modülün ilk senaryosunu yükler (mevcut senaryo zaten oradaysa değişmez; içe aktarılan senaryolar her modülde görünür). Seçili modül `localStorage`'da hatırlanır. Senaryoda düğüm/bağlantı/paket/akış/özellik düzenlemesi yapıldıysa, başka bir senaryoya geçmeden veya JSON içe aktarmadan önce onay istenir; "JSON dışa aktar" düzenlemeyi kaydedilmiş sayar. Modül tanımları `src/modules.ts` içindedir.
 
-Temel LAN → Web · ARP çözümleme · DHCP kiralama (Discover, Offer, Request, Ack) · NAT/PAT (iki istemci tek genel IP, canlı NAT tablosu, eşleşmesiz gelen paket düşer) · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · TLS 1.3 el sıkışması (TCP, tek TLS turu, şifreli veri) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz · UDP ve TCP · Traceroute · Yönlendirme döngüsü
+Temel LAN → Web · ARP çözümleme · DHCP kiralama (Discover, Offer, Request, Ack) · NAT/PAT (iki istemci tek genel IP, canlı NAT tablosu, eşleşmesiz gelen paket düşer) · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · TLS 1.3 el sıkışması (TCP, tek TLS turu, şifreli veri) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz · UDP ve TCP · Traceroute · Yönlendirme döngüsü · RIP yönlendirme (dört router, periyodik güncellemelerle uzaklık-vektör yakınsaması)
 
 ## Simülasyon modeli
 
@@ -56,6 +56,7 @@ yazılmış senaryo ──► resolveLoss (tohumlu bağlantı kaybı + TCP yenid
 - **Rastgelelik tohumludur:** aynı tohum aynı kayıpları verir; "Yeni seed" yalnızca kayıplı bağlantısı olan senaryolarda görünür.
 - **TCP akışı (`flow.ts`):** tüm akışlar tek bir olay döngüsünde birlikte simüle edilir (paylaşılan darboğaz kuyruğu); kayıpsız el sıkışma, kümülatif ACK, 3 yinelenen ACK'te hızlı yeniden gönderim, RTO, segment başına en fazla 4 gönderim. `congestion: true` ile Reno benzeri slow start / tıkanıklıktan kaçınma; kayıp döneminde cwnd bir kez düşer. `kind: "udp"` ile sabit hızlı (`interval` tick arayla) datagram akışı: ACK, pencere ve yeniden gönderim yoktur, kayıpta geri çekilmez, ama TCP ile aynı kuyruğa girer.
 - **ICMP ve TTL (`icmp.ts`):** traceroute TTL 1, 2, 3… sondaları gönderir; yalnızca router'lar TTL'i düşürür (switch şeffaftır). TTL'i biten paket `dropReason: "ttl"` ile yok olur ve router ICMP Time Exceeded döndürür. IP'si olmayan router sessiz kalır (`* * *`). Yönlendirme döngüsü senaryosunda paket yanlış yapılandırılmış iki router arasında TTL bitene kadar döner.
+- **RIP (`rip.ts`):** her router kendi ağını metrik 1 ile bilir; periyodik güncellemeler komşulara gider (split horizon: bir komşudan öğrenilen rota ona geri duyurulmaz), alınan her metrik 1 artar, daha iyi rota veya mevcut sonraki-sıçrama komşusundan gelen haber tabloya girer, 16 ulaşılamaz sayılır. Tablo, varmış güncelleme paketlerinden zamana göre yeniden hesaplanır (geri sarma tutarlıdır). Bağlantı kopması, sayıp sonsuza gitme ve tetiklenmiş güncelleme modellenmedi.
 - **Tablolar:** switch MAC öğrenmesi, router için en uzun önek eşleşmesi ve rota başına paket sayacı.
 
 ### Bilinen sınırlar

@@ -250,3 +250,22 @@ test('TLS scenario: ClientHello is inspectable and the TCP module lists it', asy
   await expect(insp.getByText('443').first()).toBeVisible()
   await expect(insp.getByText(/ClientHello/)).toBeVisible()
 })
+
+test('RIP scenario: tables start with one row and converge to shortest paths', async ({ page }) => {
+  await page.getByRole('button', { name: 'Routing & ICMP' }).click()
+  await scenarioButton(page, /RIP routing/).click()
+  const r1 = page.locator('div', { has: page.getByRole('heading', { name: /RIP table · R1/ }) }).last()
+  await expect(r1.getByText('10.1.0.0/24')).toBeVisible()
+  await expect(r1.getByText('10.4.0.0/24')).toHaveCount(0)
+  await page.getByRole('button', { name: '4x', exact: true }).click()
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 })
+  await expect(r1.getByText('10.4.0.0/24')).toBeVisible()
+  await expect(r1.getByRole('row', { name: /10\.4\.0\.0\/24 m3 → r3/ })).toBeVisible()
+  // regression: the fitted network must not hide under the tables overlay (the leftmost router used to)
+  const tables = (await page.getByRole('heading', { name: /RIP table · R4/ }).boundingBox())!
+  for (const n of ['R1', 'R2', 'R3', 'R4']) {
+    const b = (await stage(page).getByText(n, { exact: true }).boundingBox())!
+    expect(b.x, `${n} right of the tables`).toBeGreaterThan(tables.x + 200)
+  }
+})

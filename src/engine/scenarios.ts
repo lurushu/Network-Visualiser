@@ -1,4 +1,5 @@
 import { traceroute, ttlLoop } from './icmp'
+import { ripUpdates } from './rip'
 import type { PacketSpec, Scenario } from './types'
 
 const mk = (
@@ -384,4 +385,26 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, tlsScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario]
+/** RIP-style distance-vector routing: four routers, each owning one network, learn the rest from periodic updates. */
+const ripNodes: Scenario['nodes'] = [
+  { id: 'r1', label: 'R1', kind: 'router', x: 420, y: 260, ip: '10.255.0.1', connected: '10.1.0.0/24' },
+  { id: 'r2', label: 'R2', kind: 'router', x: 650, y: 260, ip: '10.255.0.2', connected: '10.2.0.0/24' },
+  { id: 'r3', label: 'R3', kind: 'router', x: 650, y: 480, ip: '10.255.0.3', connected: '10.3.0.0/24' },
+  { id: 'r4', label: 'R4', kind: 'router', x: 860, y: 480, ip: '10.255.0.4', connected: '10.4.0.0/24' },
+]
+const ripLinks: Scenario['links'] = [
+  { id: 'k1', a: 'r1', b: 'r2' },
+  { id: 'k2', a: 'r2', b: 'r3' },
+  { id: 'k3', a: 'r3', b: 'r4' },
+  { id: 'k4', a: 'r1', b: 'r3' }, // shortcut: R1 reaches R3 (and R4 behind it) in fewer hops than via R2
+]
+export const ripScenario: Scenario = {
+  id: 'rip',
+  nameKey: 'scenario.rip.name',
+  descKey: 'scenario.rip.desc',
+  nodes: ripNodes,
+  links: ripLinks,
+  packets: ripUpdates(ripNodes, ripLinks, 4, 8),
+}
+
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, tlsScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario]

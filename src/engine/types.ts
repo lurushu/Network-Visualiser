@@ -17,6 +17,8 @@ export interface NetNode {
   routes?: Route[]
   /** router doing NAT/PAT: the public address inside hosts are translated to */
   natIp?: string
+  /** the network directly attached to this router (RIP advertises it with metric 1) */
+  connected?: string
 }
 
 export interface NetLink {
@@ -63,6 +65,8 @@ export interface PacketSpec {
    * Marks a packet that left (`out`) or is about to enter (`in`) a NAT router already translated.
    * The router's NAT table gains a row when an `out` packet departs; `in` packets reuse it.
    */
+  /** a RIP response: the routes (prefix + metric) the sender advertises */
+  rip?: { routes: { prefix: string; metric: number }[] }
   nat?: { router: string; dir: 'out' | 'in'; inside: string; outside: string }
   headers: PacketHeaders
 }

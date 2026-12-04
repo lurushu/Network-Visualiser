@@ -17,6 +17,9 @@ const KINDS: NodeKind[] = ['host', 'switch', 'router', 'server']
 
 interface View { x: number; y: number; k: number }
 
+/** width reserved on the left for the tables overlay when fitting the view */
+const INFO_INSET = 250
+
 export default function Stage({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
   const { t } = useI18n()
   const { scenario, time } = useSimulation()
@@ -99,9 +102,12 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
     const pad = 100
     const minX = Math.min(...xs) - pad, maxX = Math.max(...xs) + pad
     const minY = Math.min(...ys) - pad, maxY = Math.max(...ys) + pad
-    const k = Math.min(width / (maxX - minX), height / (maxY - minY))
-    setView({ k, x: (width - (maxX - minX) * k) / 2 - minX * k, y: (height - (maxY - minY) * k) / 2 - minY * k })
-  }, [scenario.id])
+    // the tables/chart column covers the left edge: fit the network into the space to its right
+    const inset = showInfo && width >= 600 ? INFO_INSET : 0
+    const usable = width - inset
+    const k = Math.min(usable / (maxX - minX), height / (maxY - minY))
+    setView({ k, x: inset + (usable - (maxX - minX) * k) / 2 - minX * k, y: (height - (maxY - minY) * k) / 2 - minY * k })
+  }, [scenario.id, showInfo])
 
   useEffect(() => {
     fit()
