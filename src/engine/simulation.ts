@@ -1,4 +1,6 @@
 import type { NetNode, PacketSpec, Scenario, SimState } from './types'
+import { arrivalAt, lastHop } from './timing'
+import { tcpEndTick } from './tcp'
 import { placeholderScenario } from './scenarios'
 import { diagnostic } from './icmp'
 import * as topo from './topology'
@@ -12,25 +14,11 @@ import { clearPositions, savePositions, withSavedPositions } from './layout'
 export const TICKS_PER_SEC = 2
 export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const
 
-/** Index of the last node the packet actually reaches. */
-export const lastHop = (p: PacketSpec) => p.dropAtHop ?? p.path.length - 1
+export { arrivalAt, hopDuration, lastHop } from './timing'
 
-/** Ticks packet `p` needs to cross hop `i` (path[i] -> path[i+1]). */
-export function hopDuration(s: Scenario, p: PacketSpec, i: number): number {
-  const a = p.path[i], b = p.path[i + 1]
-  const link = s.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))
-  return (link?.latency ?? p.hopTicks) + (p.hopExtra?.[i] ?? 0)
-}
-
-/** Tick at which packet `p` arrives at path[i] (i = 0 is the departure tick). */
-export function arrivalAt(s: Scenario, p: PacketSpec, i: number): number {
-  let t = p.start
-  for (let k = 0; k < i; k++) t += hopDuration(s, p, k)
-  return t
-}
-
+/** The timeline ends with the last arrival, or when a TIME_WAIT timer runs out if that is later. */
 export const durationOf = (s: Scenario) =>
-  Math.max(0, ...s.packets.map((p) => arrivalAt(s, p, lastHop(p))))
+  Math.max(0, tcpEndTick(s), ...s.packets.map((p) => arrivalAt(s, p, lastHop(p))))
 
 export interface PacketView {
   spec: PacketSpec

@@ -73,7 +73,7 @@ describe('FIN teardown under loss', () => {
     expect(first.dropAtHop).toBeDefined()
     expect(retry.start).toBeGreaterThan(first.start)
     expect(retry.headers.payload).toContain('retransmission #1')
-    expect(tcpStates(hit!, 9999)).toMatchObject({ pc1: 'TIME_WAIT', srv: 'CLOSED' })
+    expect(tcpStates(hit!, 9999)).toMatchObject({ pc1: 'CLOSED', srv: 'CLOSED' }) // TIME_WAIT has run out by now
   })
   it('a lost final ACK makes the receiver resend its FIN and the sender answers again', () => {
     const hit = Array.from({ length: 400 }, (_, i) => at(0.25, i + 1)).find((s) => s.packets.some((p) => p.id === 'f-lastack' && p.dropAtHop !== undefined) && s.packets.some((p) => p.id === 'f-fin2-r1'))

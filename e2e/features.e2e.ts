@@ -32,14 +32,21 @@ test('modules filter the scenario list and are remembered', async ({ page }) => 
   await expect(scenarioButton(page, /UDP vs TCP/)).toBeVisible()
 })
 
-test('a full TCP session ends in TIME_WAIT / CLOSED', async ({ page }) => {
+/** Jump to the end, then check that the closing side lingers in TIME_WAIT before both ends are CLOSED. */
+async function expectTimeWaitThenClosed(page: Page) {
+  const slider = page.locator('input[type="range"]')
+  const max = Number(await slider.getAttribute('max'))
+  await slider.fill(String(max)) // the end of the timeline, which now includes the TIME_WAIT timer
+  await expect(stage(page).getByText('CLOSED')).toHaveCount(2) // TIME_WAIT has run out: both ends CLOSED
+  await slider.fill(String(max - 5)) // 5 ticks before the timer runs out
+  await expect(stage(page).getByText('TIME_WAIT')).toBeVisible()
+  await expect(stage(page).getByText('CLOSED')).toHaveCount(1) // only the passive side
+}
+
+test('a full TCP session ends in TIME_WAIT then CLOSED', async ({ page }) => {
   await page.getByRole('button', { name: 'TCP & Transport' }).click()
   await scenarioButton(page, /Full TCP session/).click()
-  await page.getByRole('button', { name: '4x', exact: true }).click()
-  await page.getByRole('button', { name: 'Play' }).click()
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 }) // finished
-  await expect(stage(page).getByText('TIME_WAIT')).toBeVisible()
-  await expect(stage(page).getByText('CLOSED')).toBeVisible()
+  await expectTimeWaitThenClosed(page)
 })
 
 test('zoom with the wheel and fit restore the view', async ({ page }) => {
@@ -230,14 +237,16 @@ test('NAT scenario: the table fills in as translated packets leave the router', 
   await expect(page.getByText('10.0.0.11:49200').first()).toBeVisible()
 })
 
-test('a transfer started with "Close with FIN" ends in TIME_WAIT / CLOSED', async ({ page }) => {
+test('a transfer started with "Close with FIN" lingers in TIME_WAIT and then lets go of it', async ({ page }) => {
   await page.getByText('Start TCP transfer').click()
   await page.getByLabel('Close with FIN when done').check()
   await page.getByRole('button', { name: 'Start transfer' }).click()
-  await page.getByRole('button', { name: '4x', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 40_000 }) // played to the end
+  const slider = page.locator('input[type="range"]')
+  const max = Number(await slider.getAttribute('max'))
+  await slider.fill(String(max - 5)) // the timer is still running
   await expect(stage(page).getByText('TIME_WAIT')).toBeVisible()
-  await expect(stage(page).getByText('CLOSED')).toBeVisible()
+  await slider.fill(String(max)) // run out: the placeholder's own half-open SYN is all that is left
+  await expect(stage(page).getByText('TIME_WAIT')).toHaveCount(0)
 })
 
 test('TLS scenario: ClientHello is inspectable and the TCP module lists it', async ({ page }) => {
