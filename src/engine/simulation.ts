@@ -40,6 +40,29 @@ export function lastPacket(s: Scenario, t: number): PacketSpec | undefined {
 export const protocolColor = (proto: string) =>
   ({ TCP: '#3ecf8e', UDP: '#4c9aff', ICMP: '#f5a524', ARP: '#c678dd', DNS: '#ff6b81' })[proto] ?? '#8b8b93'
 
+export interface SimEvent {
+  tick: number
+  packetId: string
+  from: string
+  to: string
+  protocol: string
+}
+
+/** One event per hop arrival, ordered by tick. Pure function of the scenario. */
+export function eventsOf(s: Scenario): SimEvent[] {
+  return s.packets
+    .flatMap((p) =>
+      p.path.slice(1).map((to, i) => ({
+        tick: p.start + p.hopTicks * (i + 1),
+        packetId: p.id,
+        from: p.path[i],
+        to,
+        protocol: p.headers.l3.protocol,
+      })),
+    )
+    .sort((a, b) => a.tick - b.tick)
+}
+
 type Listener = () => void
 
 /** Single shared timeline: everything derives from `time` (in ticks). */

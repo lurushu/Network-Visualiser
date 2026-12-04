@@ -45,3 +45,12 @@ describe('scenarios', () => {
     }
   })
 })
+
+import { eventsOf } from './simulation'
+describe('eventsOf', () => {
+  it('emits one sorted event per hop', () => {
+    const ev = eventsOf(s)
+    expect(ev).toHaveLength(3 + 3 + 3 + 2)
+    expect(ev.map((e) => e.tick)).toEqual([...ev.map((e) => e.tick)].sort((a, b) => a - b))
+  })
+})
