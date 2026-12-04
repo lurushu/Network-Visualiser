@@ -51,4 +51,49 @@ export const placeholderScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario]
+const lan = placeholderScenario.nodes
+const lanLinks = placeholderScenario.links
+
+export const arpScenario: Scenario = {
+  id: 'arp',
+  nameKey: 'scenario.arp.name',
+  descKey: 'scenario.arp.desc',
+  nodes: lan,
+  links: lanLinks,
+  packets: [
+    // broadcast request: flooded by the switch to every port
+    ...['pc2', 'rt'].map((dst, i) => ({
+      ...mk(`arp-req-${i}`, ['pc1', 'sw', dst], 0, A, ['10.0.0.12', 'ff:ff:ff:ff:ff:ff'], [0, 0, '-'], 'ARP', 'Who has 10.0.0.12? Tell 10.0.0.11'),
+      headers: {
+        l2: { srcMac: A[1], dstMac: 'ff:ff:ff:ff:ff:ff', etherType: '0x0806 (ARP)' },
+        l3: { srcIp: A[0], dstIp: '10.0.0.12', protocol: 'ARP', ttl: 0 },
+        l4: { srcPort: 0, dstPort: 0, flags: 'request' },
+        payload: 'Who has 10.0.0.12? Tell 10.0.0.11',
+      },
+    })),
+    {
+      ...mk('arp-rep', ['pc2', 'sw', 'pc1'], 5, B, A, [0, 0, '-'], 'ARP', ''),
+      headers: {
+        l2: { srcMac: B[1], dstMac: A[1], etherType: '0x0806 (ARP)' },
+        l3: { srcIp: B[0], dstIp: A[0], protocol: 'ARP', ttl: 0 },
+        l4: { srcPort: 0, dstPort: 0, flags: 'reply' },
+        payload: '10.0.0.12 is at aa:00:00:00:00:12',
+      },
+    },
+  ],
+}
+
+export const dnsScenario: Scenario = {
+  id: 'dns',
+  nameKey: 'scenario.dns.name',
+  descKey: 'scenario.dns.desc',
+  nodes: lan,
+  links: lanLinks,
+  packets: [
+    mk('dns-q', ['pc1', 'sw', 'rt', 'srv'], 0, A, S, [53012, 53, '-'], 'DNS', 'Query: A example.com?'),
+    mk('dns-r', ['srv', 'rt', 'sw', 'pc1'], 7, S, A, [53, 53012, '-'], 'DNS', 'Answer: example.com A 93.184.216.34'),
+    mk('http', ['pc1', 'sw', 'rt', 'srv'], 14, A, S, [49153, 80, 'SYN'], 'TCP', 'First SYN to the resolved address'),
+  ],
+}
+
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario]

@@ -34,3 +34,14 @@ describe('seek & colors', () => {
     expect(protocolColor('TCP')).not.toBe(protocolColor('XYZ'))
   })
 })
+
+import { scenarios } from './scenarios'
+describe('scenarios', () => {
+  it('only reference existing nodes and have unique packet ids', () => {
+    for (const sc of scenarios) {
+      const ids = new Set(sc.nodes.map((n) => n.id))
+      expect(new Set(sc.packets.map((p) => p.id)).size).toBe(sc.packets.length)
+      for (const p of sc.packets) for (const n of p.path) expect(ids.has(n)).toBe(true)
+    }
+  })
+})
