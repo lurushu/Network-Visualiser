@@ -19,7 +19,7 @@ npm run build    # tsc -b && vite build  ->  dist/
 |---|---|
 | Sol | Modül menüsü, TR/EN geçişi, klavye kısayolları |
 | Orta | SVG ağ haritası: yakınlaştırma/kaydırma, "Sığdır", düğüm sürükleme, olay günlüğü, switch MAC ve router yönlendirme tabloları, cwnd grafiği, darboğaz bağlantılarda canlı kuyruk göstergesi |
-| Sağ | Oynat/Duraklat, adım, sıfırla, hız (0.25x–4x), zaman kaydırıcısı, senaryolar, paket/akış oluşturucu, JSON içe/dışa aktarma, Paket İnceleyici |
+| Sağ | Oynat/Duraklat, adım, sıfırla, hız (0.25x–4x), zaman kaydırıcısı, senaryolar, akış istatistikleri (alınan/giden/kayıp/tekrar/bitiş), paket/akış oluşturucu, JSON içe/dışa aktarma, Paket İnceleyici |
 
 **Klavye:** `Space` oynat/duraklat · `R` sıfırla · `←` `→` adım geri/ileri. Topoloji düzenleme modunda `Delete` seçileni siler, `Esc` seçimi temizler.
 
@@ -29,7 +29,7 @@ npm run build    # tsc -b && vite build  ->  dist/
 
 ## Hazır senaryolar
 
-Temel LAN → Web · ARP çözümleme · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz
+Temel LAN → Web · ARP çözümleme · DNS sorgusu · Paket kaybıyla TCP · Tam TCP oturumu (FIN ile kapanış) · Yavaş WAN bağlantıları · Kayıplı bağlantı + yeniden gönderim · Kayan pencereli aktarım · Tıkanıklık kontrolü · Darboğaz bağlantı · İki akış, tek darboğaz · UDP ve TCP
 
 ## Simülasyon modeli
 
@@ -45,7 +45,7 @@ yazılmış senaryo ──► resolveLoss (tohumlu bağlantı kaybı + TCP yenid
 
 - **Bağlantı özellikleri:** `latency` (tick), `loss` (olasılık), `serviceTicks` + `queueLimit` (darboğaz: paketler kuyrukta bekler, kuyruk dolunca atılır).
 - **Rastgelelik tohumludur:** aynı tohum aynı kayıpları verir; "Yeni seed" yalnızca kayıplı bağlantısı olan senaryolarda görünür.
-- **TCP akışı (`flow.ts`):** tüm akışlar tek bir olay döngüsünde birlikte simüle edilir (paylaşılan darboğaz kuyruğu); kayıpsız el sıkışma, kümülatif ACK, 3 yinelenen ACK'te hızlı yeniden gönderim, RTO, segment başına en fazla 4 gönderim. `congestion: true` ile Reno benzeri slow start / tıkanıklıktan kaçınma; kayıp döneminde cwnd bir kez düşer.
+- **TCP akışı (`flow.ts`):** tüm akışlar tek bir olay döngüsünde birlikte simüle edilir (paylaşılan darboğaz kuyruğu); kayıpsız el sıkışma, kümülatif ACK, 3 yinelenen ACK'te hızlı yeniden gönderim, RTO, segment başına en fazla 4 gönderim. `congestion: true` ile Reno benzeri slow start / tıkanıklıktan kaçınma; kayıp döneminde cwnd bir kez düşer. `kind: "udp"` ile sabit hızlı (`interval` tick arayla) datagram akışı: ACK, pencere ve yeniden gönderim yoktur, kayıpta geri çekilmez, ama TCP ile aynı kuyruğa girer.
 - **Tablolar:** switch MAC öğrenmesi, router için en uzun önek eşleşmesi ve rota başına paket sayacı.
 
 ### Bilinen sınırlar
@@ -69,7 +69,10 @@ yazılmış senaryo ──► resolveLoss (tohumlu bağlantı kaybı + TCP yenid
     "nodes": [{ "id": "a", "label": "A", "kind": "host", "x": 100, "y": 100, "ip": "10.0.0.1" }],
     "links": [{ "id": "k1", "a": "a", "b": "b", "latency": 4, "loss": 0.1, "serviceTicks": 3, "queueLimit": 5 }],
     "packets": [],
-    "flows": [{ "id": "f", "src": "a", "dst": "b", "segments": 20, "window": 8, "start": 0, "congestion": true }]
+    "flows": [
+      { "id": "f", "src": "a", "dst": "b", "segments": 20, "window": 8, "start": 0, "congestion": true },
+      { "id": "u", "src": "a", "dst": "b", "segments": 50, "window": 1, "start": 0, "kind": "udp", "interval": 4 }
+    ]
   }
 }
 ```

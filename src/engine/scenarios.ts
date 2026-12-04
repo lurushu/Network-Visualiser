@@ -194,6 +194,20 @@ export const sharedScenario: Scenario = {
   ],
 }
 
+export const udpScenario: Scenario = {
+  id: 'udp',
+  nameKey: 'scenario.udp.name',
+  descKey: 'scenario.udp.desc',
+  nodes: lan,
+  // the link carries one packet per 3 ticks; the UDP source alone takes 3/4 of that and never backs off
+  links: lanLinks.map((l) => (l.id === 'l3' ? { ...l, serviceTicks: 3, queueLimit: 8 } : l)),
+  packets: [],
+  flows: [
+    { id: 'u', src: 'pc2', dst: 'srv', segments: 80, window: 1, start: 0, kind: 'udp', interval: 4 },
+    { id: 't', src: 'pc1', dst: 'srv', segments: 30, window: 16, start: 6, congestion: true },
+  ],
+}
+
 const fwd = ['pc1', 'sw', 'rt', 'srv']
 const back = [...fwd].reverse()
 
@@ -216,4 +230,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario]

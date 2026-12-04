@@ -9,10 +9,11 @@ export const MAX_TX = 4 // original transmission + 3 retransmissions
 
 type Ev =
   | { tick: number; kind: 'start' }
+  | { tick: number; kind: 'emit'; n: number }
   | { tick: number; kind: 'data'; seq: number }
   | { tick: number; kind: 'ack'; ack: number }
   | { tick: number; kind: 'timeout'; seq: number; tx: number }
-const ORDER = { start: 0, data: 1, ack: 2, timeout: 3 } as const
+const ORDER = { start: 0, emit: 1, data: 2, ack: 3, timeout: 4 } as const
 
 /** An event of flow number `fi`; all flows share one event loop (and therefore the bottleneck queues). */
 type Tagged = Ev & { fi: number }
@@ -134,6 +135,21 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
     return drop === undefined ? arrivalAt(s, out, lastHop(out)) : undefined
   }
 
+  // --- UDP: constant-rate datagrams, no handshake / ACKs / retransmission ---
+  if (f.kind === 'udp') {
+    const gap = f.interval ?? 1
+    for (let n = 1; n <= f.segments; n++) events.push({ fi, tick: f.start + (n - 1) * gap, kind: 'emit', n })
+    return {
+      packets,
+      trace: { flowId: f.id, points: [] },
+      handle: (e) => {
+        if (e.kind !== 'emit') return
+        const p = make(`${f.id}-dg${e.n}`, path, e.tick, true, '-', `datagram ${e.n}/${f.segments}`)
+        launch({ ...p, headers: { ...p.headers, l3: { ...p.headers.l3, protocol: 'UDP' }, l4: { ...p.headers.l4, dstPort: 5001 } } })
+      },
+    }
+  }
+
   // --- handshake (never lost, so the flow always starts) ---
   const syn = make(`${f.id}-syn`, path, f.start, true, 'SYN', 'SYN')
   const synAt = launch(syn, true)!
@@ -181,6 +197,7 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
   events.push({ fi, tick: synackAt + 1, kind: 'start' })
 
   const handle = (e: Ev) => {
+    if (e.kind === 'emit') return
     if (e.kind === 'start') {
       mark(e.tick)
       pump(e.tick)

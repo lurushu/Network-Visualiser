@@ -74,14 +74,17 @@ export function buildPacket(
 export interface FlowRequest {
   src: string
   dst: string
+  kind?: 'tcp' | 'udp'
   segments: number
   window: number
+  /** UDP: ticks between datagrams */
+  interval?: number
   congestion: boolean
   /** tick at which the handshake starts */
   start: number
 }
 
-export const FLOW_LIMITS = { segments: [1, 200], window: [1, 50] } as const
+export const FLOW_LIMITS = { segments: [1, 200], window: [1, 50], interval: [1, 50] } as const
 
 /** Build a TCP flow from a user request; returns an error key when it cannot be built. */
 export function buildFlow(
@@ -95,7 +98,11 @@ export function buildFlow(
   if (!src?.ip || !dst?.ip) return { error: 'err.noIp' }
   if (!shortestPath(s, req.src, req.dst)) return { error: 'err.noRoute' }
   const ok = (v: number, [lo, hi]: readonly [number, number]) => Number.isInteger(v) && v >= lo && v <= hi
-  if (!ok(req.segments, FLOW_LIMITS.segments) || !ok(req.window, FLOW_LIMITS.window)) return { error: 'err.range' }
+  const udp = req.kind === 'udp'
+  if (!ok(req.segments, FLOW_LIMITS.segments)) return { error: 'err.range' }
+  if (udp ? !ok(req.interval ?? 1, FLOW_LIMITS.interval) : !ok(req.window, FLOW_LIMITS.window)) return { error: 'err.range' }
+  if (udp)
+    return { flow: { id, src: req.src, dst: req.dst, segments: req.segments, window: 1, start: req.start, kind: 'udp', interval: req.interval ?? 1 } }
   return {
     flow: {
       id, src: req.src, dst: req.dst, segments: req.segments, window: req.window, start: req.start,

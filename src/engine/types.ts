@@ -68,6 +68,10 @@ export interface FlowSpec {
   start: number
   /** retransmission timeout in ticks; defaults to 2.5 x path RTT */
   rto?: number
+  /** 'udp' = constant-rate datagrams without ACKs, windows or retransmission (default 'tcp') */
+  kind?: 'tcp' | 'udp'
+  /** UDP only: ticks between datagrams */
+  interval?: number
   /** Reno-style congestion control; `window` then acts as the receiver window cap */
   congestion?: boolean
 }
