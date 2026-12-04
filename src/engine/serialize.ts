@@ -88,6 +88,7 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
       if (!isNum(f.window) || !Number.isInteger(f.window) || f.window < 1 || f.window > 100)
         return { error: `flows[${i}].window must be an integer 1..100` }
       if (!isNum(f.start) || f.start < 0) return { error: `flows[${i}].start must be >= 0` }
+      if (f.congestion !== undefined && typeof f.congestion !== 'boolean') return { error: `flows[${i}].congestion must be true or false` }
       if (f.rto !== undefined && !(isNum(f.rto) && f.rto > 0)) return { error: `flows[${i}].rto must be > 0` }
     }
   }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import SwitchTables from './SwitchTables'
 import EventLog from './EventLog'
 import PropertyPanel from './PropertyPanel'
+import CwndChart from './CwndChart'
 import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
 import { eventsOf, protocolColor, sim, visiblePackets } from '../engine/simulation'
@@ -283,6 +284,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
           </button>
         </div>
       )}
+      <CwndChart />
       {edit && sel && <PropertyPanel sel={sel} />}
       <SwitchTables />
       <EventLog onSelect={onSelect} />

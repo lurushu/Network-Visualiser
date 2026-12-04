@@ -96,3 +96,64 @@ describe('window scenario', () => {
     expect(w.packets).toEqual([])
   })
 })
+
+import { simulateFlowDetailed, expandFlows } from './flow'
+import { congestionScenario as cong } from './scenarios'
+
+describe('congestion control', () => {
+  const cflow: FlowSpec = { id: 'c', src: 'pc1', dst: 'srv', segments: 40, window: 16, start: 0, congestion: true }
+  const run = (loss: number, seed = 1) => simulateFlowDetailed(lossy(loss), cflow, seed)
+
+  it('records no trace without congestion control', () => {
+    expect(simulateFlowDetailed(lossless, flow, 1).trace.points).toEqual([])
+  })
+  it('starts at 1, grows through slow start and never exceeds the receiver window', () => {
+    const { points } = run(0).trace
+    expect(points[0]).toMatchObject({ cwnd: 1, ssthresh: 16 })
+    expect(points[1].cwnd).toBe(2) // first ACK: +1 segment
+    for (let i = 1; i < points.length; i++) {
+      expect(points[i].cwnd).toBeGreaterThanOrEqual(points[i - 1].cwnd)
+      expect(points[i].tick).toBeGreaterThanOrEqual(points[i - 1].tick)
+    }
+    expect(Math.max(...points.map((p) => p.cwnd))).toBeLessThanOrEqual(16)
+    expect(points.at(-1)!.cwnd).toBe(16)
+  })
+  it('keeps the number of segments in flight within cwnd', () => {
+    const { packets, trace } = run(0)
+    const segs = packets.filter((p) => /-seg\d+$/.test(p.id))
+    const acks = packets.filter((p) => /-ack[1-9]/.test(p.id))
+    const cwndAt = (t: number) => [...trace.points].reverse().find((p) => p.tick <= t)?.cwnd ?? 1
+    for (const seg of segs) {
+      const n = Number(/seg(\d+)/.exec(seg.id)![1])
+      const ackedBefore = acks.filter((a) => arrivalAt(lossless, a, lastHop(a)) <= seg.start && Number(/ack=(\d+)/.exec(a.headers.payload)![1]) > 0)
+      const base = Math.max(1, ...ackedBefore.map((a) => Number(/ack=(\d+)/.exec(a.headers.payload)![1])))
+      expect(n - base + 1).toBeLessThanOrEqual(Math.max(1, Math.floor(cwndAt(seg.start))))
+    }
+  })
+  it('reacts to loss: ssthresh halves and cwnd collapses to 1 on a timeout', () => {
+    let sawCollapse = false, sawHalve = false
+    for (let seed = 0; seed < 60; seed++) {
+      const { points } = run(0.12, seed).trace
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]]
+        if (b.ssthresh < a.ssthresh) {
+          expect(b.ssthresh).toBe(Math.max(2, Math.floor(a.cwnd / 2)))
+          if (b.cwnd === 1) sawCollapse = true
+          else {
+            expect(b.cwnd).toBe(b.ssthresh)
+            sawHalve = true
+          }
+        }
+      }
+    }
+    expect(sawCollapse).toBe(true)
+    expect(sawHalve).toBe(true)
+  })
+  it('exposes traces on the expanded scenario only', () => {
+    const expanded = expandFlows({ ...cong, packets: [] }, 2)
+    expect(expanded.traces).toHaveLength(1)
+    expect(expanded.traces![0].flowId).toBe('c')
+    expect(expandFlows(lossless, 2).traces).toBeUndefined()
+    expect(expandFlows({ ...lossless, flows: [flow] }, 2).traces).toEqual([]) // flow without congestion control
+  })
+})

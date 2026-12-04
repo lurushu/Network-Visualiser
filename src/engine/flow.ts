@@ -1,7 +1,7 @@
 import { macFromIp, shortestPath } from './builder'
 import { lossHop } from './loss'
 import { arrivalAt, lastHop } from './simulation'
-import type { FlowSpec, PacketSpec, Scenario } from './types'
+import type { CwndPoint, FlowSpec, FlowTrace, PacketSpec, Scenario } from './types'
 
 export const DUP_ACK_THRESHOLD = 3
 export const MAX_TX = 4 // original transmission + 3 retransmissions
@@ -31,10 +31,16 @@ export function pathRtt(s: Scenario, path: string[]): number {
  * so resolveLoss leaves it alone.
  */
 export function simulateFlow(s: Scenario, f: FlowSpec, seed: number): PacketSpec[] {
+  return simulateFlowDetailed(s, f, seed).packets
+}
+
+/** Like simulateFlow, but also returns the congestion-window trace (empty without congestion control). */
+export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { packets: PacketSpec[]; trace: FlowTrace } {
   const path = shortestPath(s, f.src, f.dst)
   const src = s.nodes.find((n) => n.id === f.src)
   const dst = s.nodes.find((n) => n.id === f.dst)
-  if (!path || path.length < 2 || !src?.ip || !dst?.ip) return []
+  const empty = { packets: [] as PacketSpec[], trace: { flowId: f.id, points: [] as CwndPoint[] } }
+  if (!path || path.length < 2 || !src?.ip || !dst?.ip) return empty
   const back = [...path].reverse()
   const rto = f.rto ?? Math.ceil(2.5 * pathRtt(s, path))
   const packets: PacketSpec[] = []
@@ -84,8 +90,16 @@ export function simulateFlow(s: Scenario, f: FlowSpec, seed: number): PacketSpec
     if (at !== undefined) events.push({ tick: at, kind: 'data', seq })
     events.push({ tick: t + rto, kind: 'timeout', seq, tx: k })
   }
+  // congestion control (Reno-like): slow start below ssthresh, then +1 segment per RTT
+  const trace: CwndPoint[] = []
+  let cwnd = f.congestion ? 1 : f.window
+  let ssthresh = f.window
+  const mark = (tick: number) => {
+    if (f.congestion) trace.push({ tick, cwnd: Math.round(cwnd * 100) / 100, ssthresh })
+  }
+  const inFlightLimit = () => Math.max(1, Math.min(f.window, Math.floor(cwnd)))
   const pump = (now: number) => {
-    while (next <= f.segments && next < base + f.window) send(next++, now)
+    while (next <= f.segments && next < base + inFlightLimit()) send(next++, now)
   }
   const sendAck = (a: number, now: number) => {
     const p = make(`${f.id}-ack${++acks}`, back, now, false, 'ACK', `ack=${a}${a === lastAck ? ' (dup)' : ''}`)
@@ -94,6 +108,7 @@ export function simulateFlow(s: Scenario, f: FlowSpec, seed: number): PacketSpec
     if (at !== undefined) events.push({ tick: at, kind: 'ack', ack: a })
   }
 
+  mark(synackAt + 1)
   pump(synackAt + 1)
   for (let guard = 0; events.length && guard < 20000; guard++) {
     events.sort((a, b) => a.tick - b.tick || ORDER[a.kind] - ORDER[b.kind])
@@ -104,21 +119,42 @@ export function simulateFlow(s: Scenario, f: FlowSpec, seed: number): PacketSpec
       sendAck(expected, e.tick)
     } else if (e.kind === 'ack') {
       if (e.ack > base) {
+        if (f.congestion) {
+          const acked = e.ack - base
+          cwnd = Math.min(f.window, cwnd < ssthresh ? cwnd + acked : cwnd + acked / cwnd)
+          mark(e.tick)
+        }
         base = e.ack
         dup = 0
         pump(e.tick)
       } else if (e.ack === base && base <= f.segments && ++dup === DUP_ACK_THRESHOLD) {
+        if (f.congestion) {
+          ssthresh = Math.max(2, Math.floor(cwnd / 2))
+          cwnd = ssthresh // fast recovery, simplified: resume at half the window
+          mark(e.tick)
+        }
         send(base, e.tick, 'fast')
       }
     } else if (e.seq >= base && (tx.get(e.seq) ?? 0) === e.tx + 1) {
+      if (f.congestion) {
+        ssthresh = Math.max(2, Math.floor(cwnd / 2))
+        cwnd = 1 // timeout: back to slow start
+        dup = 0
+        mark(e.tick)
+      }
       send(e.seq, e.tick, 'rto') // RTO fired and this was the latest transmission of an unacked segment
     }
   }
-  return packets
+  return { packets, trace: { flowId: f.id, points: trace } }
 }
 
 /** Expand every flow of the scenario into packets (appended after the authored ones). */
 export function expandFlows(s: Scenario, seed: number): Scenario {
   if (!s.flows?.length) return s
-  return { ...s, packets: [...s.packets, ...s.flows.flatMap((f) => simulateFlow(s, f, seed))] }
+  const runs = s.flows.map((f) => simulateFlowDetailed(s, f, seed))
+  return {
+    ...s,
+    packets: [...s.packets, ...runs.flatMap((r) => r.packets)],
+    traces: runs.map((r) => r.trace).filter((t) => t.points.length > 0),
+  }
 }

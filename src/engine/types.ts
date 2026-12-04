@@ -59,6 +59,20 @@ export interface FlowSpec {
   start: number
   /** retransmission timeout in ticks; defaults to 2.5 x path RTT */
   rto?: number
+  /** Reno-style congestion control; `window` then acts as the receiver window cap */
+  congestion?: boolean
+}
+
+export interface CwndPoint {
+  tick: number
+  cwnd: number
+  ssthresh: number
+}
+
+/** Congestion window over time of one flow, produced by the flow simulator. */
+export interface FlowTrace {
+  flowId: string
+  points: CwndPoint[]
 }
 
 export interface Scenario {
@@ -71,6 +85,8 @@ export interface Scenario {
   links: NetLink[]
   packets: PacketSpec[]
   flows?: FlowSpec[]
+  /** derived by the simulator (never authored or exported) */
+  traces?: FlowTrace[]
 }
 
 export interface SimState {
