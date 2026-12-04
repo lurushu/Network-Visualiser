@@ -23,6 +23,8 @@ export interface NetLink {
   b: string
   /** ticks a packet needs to cross this link; falls back to the packet's hopTicks */
   latency?: number
+  /** probability (0..1) that a packet is lost on this link */
+  loss?: number
 }
 
 export interface PacketHeaders {
@@ -41,6 +43,8 @@ export interface PacketSpec {
   hopTicks: number
   /** index in `path` of the node where the packet is lost (never forwarded further) */
   dropAtHop?: number
+  /** control packets in demos that must not be hit by random link loss */
+  lossExempt?: boolean
   headers: PacketHeaders
 }
 
@@ -60,4 +64,6 @@ export interface SimState {
   speed: number
   scenario: Scenario
   duration: number
+  /** seed for random link loss; same seed = same losses */
+  seed: number
 }

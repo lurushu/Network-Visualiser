@@ -95,10 +95,10 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
             const a = node(l.a), b = node(l.b)
             return (
               <g key={l.id}>
-                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#3a3a42" strokeWidth={2} strokeDasharray={l.latency ? '6 4' : undefined} />
-                {l.latency !== undefined && (
+                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#3a3a42" strokeWidth={2} strokeDasharray={l.latency || l.loss ? '6 4' : undefined} />
+                {(l.latency !== undefined || l.loss !== undefined) && (
                   <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 8} textAnchor="middle" fill="#8b8b93" fontSize={10} fontFamily="monospace">
-                    {l.latency}t
+                    {[l.latency !== undefined && `${l.latency}t`, l.loss !== undefined && `${Math.round(l.loss * 100)}% loss`].filter(Boolean).join(' · ')}
                   </text>
                 )}
               </g>

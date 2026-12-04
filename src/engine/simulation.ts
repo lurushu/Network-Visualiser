@@ -1,5 +1,6 @@
 import type { PacketSpec, Scenario, SimState } from './types'
 import { placeholderScenario, scenarios } from './scenarios'
+import { resolveLoss } from './loss'
 import { buildPacket, type PacketRequest } from './builder'
 import { clearPositions, savePositions, withSavedPositions } from './layout'
 
@@ -86,6 +87,9 @@ export function eventsOf(s: Scenario): SimEvent[] {
     .sort((a, b) => a.tick - b.tick)
 }
 
+/** Pristine scenario -> what is simulated: saved layout + seeded link loss and retransmits. */
+const prepare = (s: Scenario, seed: number) => resolveLoss(withSavedPositions(s), seed)
+
 type Listener = () => void
 
 /** Single shared timeline: everything derives from `time` (in ticks). */
@@ -96,13 +100,8 @@ class Simulation {
   private last = 0
 
   constructor(scenario: Scenario) {
-    this.state = {
-      time: 0,
-      playing: false,
-      speed: 1,
-      scenario,
-      duration: durationOf(scenario),
-    }
+    const prepared = prepare(scenario, 1)
+    this.state = { time: 0, playing: false, speed: 1, seed: 1, scenario: prepared, duration: durationOf(prepared) }
   }
 
   subscribe = (l: Listener) => {
@@ -176,24 +175,35 @@ class Simulation {
     const original = scenarios.find((s) => s.id === this.state.scenario.id)
     if (!original) return
     clearPositions(original.id)
-    this.set({ scenario: original })
+    const prepared = prepare(original, this.state.seed)
+    this.set({ scenario: prepared, duration: durationOf(prepared) })
   }
   /** Append a user-built packet at the current tick; returns an error key on failure. */
   addPacket = (req: Omit<PacketRequest, 'start'>): { id: string } | { error: string } => {
     const { scenario, time } = this.state
-    const id = `c${scenario.packets.filter((p) => p.id.startsWith('c')).length + 1}`
+    const id = `c${scenario.packets.filter((p) => /^c\d+$/.test(p.id)).length + 1}`
     const r = buildPacket(scenario, { ...req, start: Math.ceil(time) }, id)
     if ('error' in r) return r
-    const next = { ...scenario, packets: [...scenario.packets, r.packet] }
+    // the new packet is subject to the same seeded loss/retransmission as authored ones
+    const next = { ...scenario, packets: [...scenario.packets, ...resolveLoss({ ...scenario, packets: [r.packet] }, this.state.seed).packets] }
     this.set({ scenario: next, duration: durationOf(next) })
     return { id }
   }
   setSpeed = (speed: number) => this.set({ speed })
   loadScenario = (scenario: Scenario) => {
     this.stopLoop()
-    const laidOut = withSavedPositions(scenario)
-    this.set({ scenario: laidOut, duration: durationOf(laidOut), time: 0, playing: false })
+    const prepared = prepare(scenario, this.state.seed)
+    this.set({ scenario: prepared, duration: durationOf(prepared), time: 0, playing: false })
+  }
+  /** Pick a new random seed and replay the current scenario with different losses. */
+  reseed = () => {
+    const original = scenarios.find((s) => s.id === this.state.scenario.id)
+    if (!original) return
+    const seed = Math.floor(Math.random() * 1e6)
+    this.stopLoop()
+    const prepared = prepare(original, seed)
+    this.set({ seed, scenario: prepared, duration: durationOf(prepared), time: 0, playing: false })
   }
 }
 
-export const sim = new Simulation(withSavedPositions(placeholderScenario))
+export const sim = new Simulation(placeholderScenario)

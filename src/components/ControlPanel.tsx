@@ -10,7 +10,8 @@ const btn =
 
 export default function ControlPanel({ selected, onSelect }: { selected: string | null; onSelect: (id: string) => void }) {
   const { t } = useI18n()
-  const { playing, speed, time, duration, scenario } = useSimulation()
+  const { playing, speed, time, duration, scenario, seed } = useSimulation()
+  const lossy = scenario.links.some((l) => l.loss)
   return (
     <aside className="flex min-h-0 flex-col border-l border-line bg-panel">
       <div className="flex flex-col gap-5 p-4">
@@ -81,6 +82,12 @@ export default function ControlPanel({ selected, onSelect }: { selected: string 
               </li>
             ))}
           </ul>
+          {lossy && (
+            <div className="mt-2 flex items-center justify-between text-xs text-muted">
+              <span>{t('ctrl.seed')} <span className="font-mono text-fg">{seed}</span></span>
+              <button className={btn} onClick={sim.reseed}>{t('ctrl.reseed')}</button>
+            </div>
+          )}
         </div>
 
         <PacketBuilder onCreated={onSelect} />

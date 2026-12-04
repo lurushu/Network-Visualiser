@@ -134,6 +134,22 @@ export const wanScenario: Scenario = {
   ],
 }
 
+export const lossyScenario: Scenario = {
+  id: 'lossy',
+  nameKey: 'scenario.lossy.name',
+  descKey: 'scenario.lossy.desc',
+  nodes: lan,
+  links: lanLinks.map((l) => (l.id === 'l3' ? { ...l, loss: 0.4 } : l)),
+  packets: [
+    { ...mk('l-syn', ['pc1', 'sw', 'rt', 'srv'], 0, A, S, [49157, 80, 'SYN'], 'TCP', 'SYN'), lossExempt: true },
+    { ...mk('l-synack', ['srv', 'rt', 'sw', 'pc1'], 7, S, A, [80, 49157, 'SYN, ACK'], 'TCP', 'SYN-ACK'), lossExempt: true },
+    { ...mk('l-ack', ['pc1', 'sw', 'rt', 'srv'], 14, A, S, [49157, 80, 'ACK'], 'TCP', 'ACK'), lossExempt: true },
+    ...[1, 2, 3, 4, 5].map((n) =>
+      mk(`seg${n}`, ['pc1', 'sw', 'rt', 'srv'], 21 + (n - 1) * 3, A, S, [49157, 80, 'PSH, ACK'], 'TCP', `segment ${n}`),
+    ),
+  ],
+}
+
 const fwd = ['pc1', 'sw', 'rt', 'srv']
 const back = [...fwd].reverse()
 
@@ -156,4 +172,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario]
