@@ -7,7 +7,8 @@ import ControlPanel from './components/ControlPanel'
 import { sim } from './engine/simulation'
 import { scenarios } from './engine/scenarios'
 import { shortcutFor } from './shortcuts'
-import { inModule, loadModule, moduleById, saveModule } from './modules'
+import { MODULES, inModule, loadModule, moduleById, saveModule } from './modules'
+import { decodeShare } from './share'
 
 export default function App() {
   const [selected, setSelected] = useState<string | null>(null)
@@ -33,6 +34,19 @@ export default function App() {
 
   // restore the remembered module on first load (nothing can be edited yet, so no confirmation)
   useEffect(() => {
+    // a shared link wins over the remembered module
+    const shared = decodeShare(location.hash, { modules: MODULES.map((m) => m.id), scenarios: scenarios.map((s) => s.id) })
+    const target = shared && scenarios.find((s) => s.id === shared.scenario)
+    if (shared && target) {
+      sim.loadScenario(target)
+      sim.applySettings({ lossRate: shared.lossRate, seed: shared.seed })
+      const fw = sim.getSnapshot().scenario.firewall
+      if (shared.firewall && fw) sim.setFirewall({ ...fw, ...shared.firewall })
+      sim.markClean()
+      setModule(shared.module)
+      saveModule(shared.module)
+      return
+    }
     openModule(module)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

@@ -374,6 +374,32 @@ export const udpScenario: Scenario = {
   ],
 }
 
+/**
+ * The same 20 segments over two identical lossy links, one carried by TCP and one by UDP. Raise the loss
+ * slider: TCP keeps retransmitting until everything arrives (slower), UDP finishes on time but with holes.
+ */
+export const splitScenario: Scenario = {
+  id: 'split',
+  nameKey: 'scenario.split.name',
+  descKey: 'scenario.split.desc',
+  nodes: [
+    { id: 'tc', label: 'TCP client', kind: 'host', x: 120, y: 160, ip: '10.0.1.1' },
+    { id: 'ts', label: 'TCP server', kind: 'server', x: 720, y: 160, ip: '10.0.1.2' },
+    { id: 'uc', label: 'UDP client', kind: 'host', x: 120, y: 400, ip: '10.0.2.1' },
+    { id: 'us', label: 'UDP server', kind: 'server', x: 720, y: 400, ip: '10.0.2.2' },
+  ],
+  links: [
+    { id: 'lt', a: 'tc', b: 'ts', latency: 6 },
+    { id: 'lu', a: 'uc', b: 'us', latency: 6 },
+  ],
+  packets: [],
+  flows: [
+    { id: 'tcp', src: 'tc', dst: 'ts', segments: 20, window: 4, start: 0 },
+    { id: 'udp', src: 'uc', dst: 'us', segments: 20, window: 1, start: 0, kind: 'udp', interval: 3 },
+  ],
+  compare: { a: 'tcp', b: 'udp' },
+}
+
 const traceBase: Scenario = {
   id: 'traceroute',
   nameKey: 'scenario.trace.name',
@@ -613,4 +639,4 @@ export const dnsTtlScenario = dnsLab('dns-ttl', 'dnsttl', [{ name: 'example.com'
 /** A name that does not exist: the authoritative server says NXDOMAIN. */
 export const dnsNxScenario = dnsLab('dns-nx', 'dnsnx', [{ name: 'missing.example.com', after: 0 }])
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, synackLossScenario, rstScenario, tlsScenario, tlsExpiredScenario, tlsMitmScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario, fwDefaultDenyScenario, fwCampusScenario, fwOrderScenario, dnsColdScenario, dnsCacheScenario, dnsTtlScenario, dnsNxScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, synackLossScenario, rstScenario, tlsScenario, tlsExpiredScenario, tlsMitmScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, splitScenario, tracerouteScenario, ttlLoopScenario, ripScenario, fwDefaultDenyScenario, fwCampusScenario, fwOrderScenario, dnsColdScenario, dnsCacheScenario, dnsTtlScenario, dnsNxScenario]

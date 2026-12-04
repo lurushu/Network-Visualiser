@@ -473,3 +473,41 @@ test('TLS: man in the middle is refused because the forged certificate is not tr
   await expect(insp.getByText('Mallory CA (not trusted)')).toBeVisible()
   await expect(insp.getByText('unknown_ca')).toBeVisible()
 })
+
+test('split view: loss hurts TCP in time and UDP in data', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP vs UDP', exact: true }).click()
+  const m = page.getByTestId('split-metrics')
+  const slider = page.getByRole('slider', { name: 'Tick' })
+  await slider.fill(String(Number(await slider.getAttribute('max'))))
+  await expect(m.getByRole('row', { name: /Delivered 20\/20 \(100%\) 20\/20 \(100%\)/ })).toBeVisible()
+  await expect(m.getByRole('row', { name: /Lost in the network 0 0/ })).toBeVisible()
+  // 30% loss
+  const loss = page.getByRole('slider', { name: 'Packet loss rate' })
+  await loss.fill('30')
+  await expect(page.getByText('30%').first()).toBeVisible()
+  await slider.fill(String(Number(await slider.getAttribute('max'))))
+  await expect(m.getByRole('row', { name: /Delivered 20\/20 \(100%\)/ })).toBeVisible() // TCP column is complete
+  await expect(m.getByRole('row', { name: /Retransmissions [1-9]\d* none/ })).toBeVisible()
+  await expect(m.getByRole('row', { name: /Lost in the network 0 [1-9]/ }).or(m.getByRole('row', { name: /Lost in the network [1-9]\d* [1-9]/ }))).toBeVisible()
+})
+
+test('copy link reopens module, scenario, loss rate and edited firewall rules', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: 'Firewall' }).click()
+  await scenarioButton(page, /Campus network/).click()
+  await page.getByRole('button', { name: 'Remove rule 1' }).click() // drop the "allow HTTPS" rule
+  const loss = page.getByRole('slider', { name: 'Packet loss rate' })
+  await loss.fill('10')
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await expect(page.getByRole('status').filter({ hasText: /Link copied/ })).toBeVisible()
+  const url = await page.evaluate(() => navigator.clipboard.readText())
+  expect(url).toContain('#m=firewall&s=fw-campus')
+  const other = await context.newPage()
+  await other.goto(url)
+  await expect(other.getByRole('button', { name: /Campus network/ })).toBeVisible()
+  await expect(other.getByTestId(/^fw-rule-/)).toHaveCount(2) // 3 rules minus the removed one
+  await expect(other.getByText('10%').first()).toBeVisible()
+  // a nonsense hash starts normally instead of breaking
+  await other.goto('/#m=bogus&s=nothing&fw=%%%')
+  await expect(other.getByRole('button', { name: 'Network Overview' })).toBeVisible()
+})

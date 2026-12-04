@@ -204,6 +204,8 @@ export interface FlowTrace {
 }
 
 export interface Scenario {
+  /** two flows shown side by side with live metrics (ids of flows in `flows`) */
+  compare?: { a: string; b: string }
   /** TLS lab configuration */
   tls?: TlsConfig
   /** which nodes play client, recursive resolver, root, TLD and authoritative server */

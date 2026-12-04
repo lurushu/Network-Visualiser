@@ -15,6 +15,7 @@ export const MODULES: Module[] = [
     labelKey: 'module.tcp',
     scenarioIds: ['tcp-loss', 'tcp-session', 'tcp-synack-loss', 'tcp-rst', 'tls', 'tls-expired', 'tls-mitm', 'lossy', 'window', 'congestion', 'bottleneck', 'shared', 'udp', 'wan'],
   },
+  { id: 'compare', labelKey: 'module.compare', scenarioIds: ['split'] },
   { id: 'dns', labelKey: 'module.dns', scenarioIds: ['arp', 'dhcp', 'nat', 'dns', 'web'] },
   { id: 'dnsres', labelKey: 'module.dnsres', scenarioIds: ['dns-cold', 'dns-cache', 'dns-ttl', 'dns-nx'] },
   { id: 'firewall', labelKey: 'module.firewall', scenarioIds: ['fw-default-deny', 'fw-campus', 'fw-order'] },

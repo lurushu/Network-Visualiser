@@ -143,7 +143,7 @@ export default function ControlPanel({ selected, onSelect, module }: { selected:
         <PacketBuilder onCreated={onSelect} />
         <Diagnostics onCreated={onSelect} />
         <FlowBuilder />
-        <ScenarioIO />
+        <ScenarioIO module={module} />
       </div>
 
       <PacketInspector selected={selected} />

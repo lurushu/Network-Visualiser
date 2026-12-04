@@ -12,6 +12,7 @@ An interactive network and packet simulator for learning. Watch packets travel b
 |---|---|
 | Network Overview | A LAN reaching a web server through a switch and router |
 | TCP & Transport | Handshake, loss and retransmission, sliding window, congestion control, bottleneck queues, UDP, TLS 1.3 (successful, expired certificate and man-in-the-middle scenarios with a CA node, an encrypted-tunnel overlay and masked payloads you can decrypt with the session key), FIN teardown with TIME_WAIT |
+| TCP vs UDP | A split view: the same 20 segments over two identical links, one TCP and one UDP, with live delivered / lost / retransmission / completion metrics; raise the loss rate to 40% and watch TCP get slower while UDP gets holes |
 | DNS & ARP | ARP, DHCP (DORA), NAT/PAT, DNS, and a full web page load (DNS, TCP, TLS, HTTP) |
 | DNS Resolution | A stub client, a recursive resolver and root / .com TLD / authoritative servers: cold lookups, resolver cache hits, expired TTLs, CNAME chains and NXDOMAIN; both caches count their TTLs down live, and you can type any name to resolve |
 | Firewall | An editable first-match rule table (ALLOW / DROP / REJECT by protocol and port) in front of four services: allowed packets turn green, DROP vanishes silently while the client's timeout counts down, REJECT answers at once with a RST or ICMP unreachable; shadowed rules are flagged |
@@ -26,7 +27,7 @@ An interactive network and packet simulator for learning. Watch packets travel b
 - **Live tables.** Switch MAC table, router routing table, NAT/PAT table, RIP table, bottleneck queue gauges and a congestion-window chart.
 - **Topology editor.** Add hosts, switches, routers and servers, link them, edit latency, loss, service time and queue limit, then run ping or traceroute on your own network.
 - **Flow builder.** Start TCP (optionally with congestion control and FIN close) or UDP flows between any two hosts and compare their statistics.
-- **Import / export.** Scenarios as validated JSON; packets and the event log as CSV.
+- **Import / export / share.** Scenarios (with firewall rules, loss rate and seed) as validated JSON; packets and the event log as CSV; a **Copy link** button that reopens the module, scenario, loss rate, seed and edited firewall rules from the URL hash.
 - **i18n.** Full English and Turkish UI.
 - **Accessible and responsive.** Keyboard navigation, focus rings, axe-clean at four widths, and a layout that stacks on small screens.
 

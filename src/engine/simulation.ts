@@ -299,6 +299,8 @@ class Simulation {
     this.source = { ...this.source, firewall }
     this.edit()
   }
+  /** Forget unsaved-edit state (used after restoring a shared link, whose firewall rules are part of the link). */
+  markClean = () => this.set({ dirty: false })
   /** Extra loss on every link, 0..MAX_LOSS_RATE. A playback setting: does not mark the scenario edited. */
   setLossRate = (rate: number) => this.refresh({ lossRate: Math.min(MAX_LOSS_RATE, Math.max(0, Number.isFinite(rate) ? rate : 0)) })
   /**
@@ -329,13 +331,24 @@ class Simulation {
   /** The current authored scenario as JSON text (see serialize.ts). Counts as saving: clears `dirty`. */
   exportJson = (name: string) => {
     this.set({ dirty: false }) // what was exported is safe, nothing to warn about
-    return exportScenario(this.source, name)
+    return exportScenario(this.source, name, { lossRate: this.state.lossRate, seed: this.state.seed })
+  }
+  /** Restore playback settings (from a share link or a scenario file) without marking the scenario edited. */
+  applySettings = (s: { lossRate?: number; seed?: number }) => {
+    this.stopLoop()
+    this.refresh({
+      ...(s.lossRate !== undefined ? { lossRate: Math.min(MAX_LOSS_RATE, Math.max(0, s.lossRate)) } : {}),
+      ...(s.seed !== undefined ? { seed: s.seed } : {}),
+      time: 0,
+      playing: false,
+    })
   }
   /** Load a scenario from JSON text; returns an English error message on invalid input. */
   importJson = (text: string): { error: string } | { ok: true } => {
     const r = parseScenario(text)
     if ('error' in r) return r
     this.loadScenario(r.scenario)
+    if (r.settings) this.applySettings(r.settings)
     return { ok: true }
   }
 }

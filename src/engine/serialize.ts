@@ -1,12 +1,38 @@
-import type { Scenario } from './types'
+import type { FwAction, FwRule, Scenario } from './types'
 import { isDnsConfig } from './dns'
 
 export const FORMAT = 'network-visualiser/scenario'
 export const VERSION = 1
 
 /** Serialize an authored scenario (before loss resolution) as pretty JSON. */
-export function exportScenario(s: Scenario, name: string): string {
-  return JSON.stringify({ format: FORMAT, version: VERSION, scenario: { ...s, name } }, null, 2)
+export function exportScenario(s: Scenario, name: string, settings?: ScenarioSettings): string {
+  return JSON.stringify({ format: FORMAT, version: VERSION, ...(settings ? { settings } : {}), scenario: { ...s, name } }, null, 2)
+}
+
+/** Playback settings that travel with a scenario file (not part of the topology): loss rate and random seed. */
+export interface ScenarioSettings {
+  lossRate: number
+  seed: number
+}
+
+const ACTIONS = ['ALLOW', 'DROP', 'REJECT']
+
+/** Validate a firewall's editable part (the rule list and the default action); also used by share links. */
+export function parseRules(v: unknown): { rules: FwRule[]; defaultAction: FwAction } | { error: string } {
+  if (!isObj(v)) return { error: 'firewall rules must be an object' }
+  if (!ACTIONS.includes(v.defaultAction as string)) return { error: 'firewall.defaultAction must be ALLOW, DROP or REJECT' }
+  if (!Array.isArray(v.rules)) return { error: 'firewall.rules must be an array' }
+  if (v.rules.length > 100) return { error: 'firewall.rules: at most 100 rules' }
+  const ids = new Set<string>()
+  for (const [i, r] of v.rules.entries()) {
+    if (!isObj(r) || !isStr(r.id)) return { error: `firewall.rules[${i}] needs an id` }
+    if (ids.has(r.id)) return { error: `duplicate firewall rule id "${r.id}"` }
+    ids.add(r.id)
+    if (!['TCP', 'UDP', 'ANY'].includes(r.protocol as string)) return { error: `firewall.rules[${i}].protocol must be TCP, UDP or ANY` }
+    if (r.port !== null && !(isNum(r.port) && Number.isInteger(r.port) && r.port >= 1 && r.port <= 65535)) return { error: `firewall.rules[${i}].port must be null or 1..65535` }
+    if (!ACTIONS.includes(r.action as string)) return { error: `firewall.rules[${i}].action must be ALLOW, DROP or REJECT` }
+  }
+  return { rules: v.rules.map((r) => ({ id: r.id, protocol: r.protocol, port: r.port, action: r.action })) as FwRule[], defaultAction: v.defaultAction as FwAction }
 }
 
 type Obj = Record<string, unknown>
@@ -15,7 +41,7 @@ const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 /** Parse and validate scenario JSON. Errors are short English messages naming the offending field. */
-export function parseScenario(text: string): { scenario: Scenario } | { error: string } {
+export function parseScenario(text: string): { scenario: Scenario; settings?: ScenarioSettings } | { error: string } {
   let raw: unknown
   try {
     raw = JSON.parse(text)
@@ -128,21 +154,25 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
   }
   if (s.firewall !== undefined) {
     const f = s.firewall
-    const actions = ['ALLOW', 'DROP', 'REJECT']
     if (!isObj(f) || !isStr(f.node) || !nodeIds.has(f.node) || !isStr(f.untrusted) || !nodeIds.has(f.untrusted))
       return { error: 'firewall needs node and untrusted, both existing node ids' }
     if (!linked.has(`${f.node}|${f.untrusted}`)) return { error: 'firewall.untrusted must be linked to firewall.node' }
-    if (!actions.includes(f.defaultAction as string)) return { error: 'firewall.defaultAction must be ALLOW, DROP or REJECT' }
-    if (!Array.isArray(f.rules)) return { error: 'firewall.rules must be an array' }
-    const ruleIds = new Set<string>()
-    for (const [i, r] of f.rules.entries()) {
-      if (!isObj(r) || !isStr(r.id)) return { error: `firewall.rules[${i}] needs an id` }
-      if (ruleIds.has(r.id)) return { error: `duplicate firewall rule id "${r.id}"` }
-      ruleIds.add(r.id)
-      if (!['TCP', 'UDP', 'ANY'].includes(r.protocol as string)) return { error: `firewall.rules[${i}].protocol must be TCP, UDP or ANY` }
-      if (r.port !== null && !(isNum(r.port) && Number.isInteger(r.port) && r.port >= 1 && r.port <= 65535)) return { error: `firewall.rules[${i}].port must be null or 1..65535` }
-      if (!actions.includes(r.action as string)) return { error: `firewall.rules[${i}].action must be ALLOW, DROP or REJECT` }
-    }
+    const rr = parseRules({ rules: f.rules, defaultAction: f.defaultAction })
+    if ('error' in rr) return rr
+  }
+
+  if (s.compare !== undefined) {
+    const c = s.compare
+    const flowIds = Array.isArray(s.flows) ? s.flows.map((f) => (isObj(f) ? f.id : undefined)) : []
+    if (!isObj(c) || !flowIds.includes(c.a) || !flowIds.includes(c.b) || c.a === c.b) return { error: 'compare needs two different existing flow ids a and b' }
+  }
+
+  let settings: ScenarioSettings | undefined
+  if (raw.settings !== undefined) {
+    const st = raw.settings
+    if (!isObj(st) || !isNum(st.lossRate) || st.lossRate < 0 || st.lossRate > 0.4 || !isNum(st.seed) || !Number.isInteger(st.seed) || st.seed < 0)
+      return { error: 'settings needs lossRate 0..0.4 and an integer seed >= 0' }
+    settings = { lossRate: st.lossRate, seed: st.seed }
   }
 
   if (s.flows !== undefined) {
@@ -170,6 +200,7 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
   }
 
   return {
+    ...(settings ? { settings } : {}),
     scenario: {
       ...(s as unknown as Scenario),
       nameKey: 'scenario.imported.name',
