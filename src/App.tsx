@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { confirmDiscard } from './components/guard'
+import { confirmDiscard, shouldWarnOnUnload } from './components/guard'
 import { useI18n } from './i18n'
 import Sidebar from './components/Sidebar'
 import Stage from './components/Stage'
@@ -35,6 +35,12 @@ export default function App() {
   useEffect(() => {
     openModule(module)
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => void shouldWarnOnUnload(sim.getSnapshot().dirty, e)
+    window.addEventListener('beforeunload', onUnload)
+    return () => window.removeEventListener('beforeunload', onUnload)
   }, [])
 
   useEffect(() => {

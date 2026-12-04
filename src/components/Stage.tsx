@@ -192,7 +192,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
                   const w = 8, gap = 2
                   const x0 = (a.x + b.x) / 2 - (limit * (w + gap) - gap) / 2
                   return (
-                    <g aria-label={`queue ${depth}/${limit}`}>
+                    <g role="img" aria-label={`queue ${depth}/${limit}`}>
                       {Array.from({ length: limit }, (_, i) => (
                         <rect
                           key={i} x={x0 + i * (w + gap)} y={(a.y + b.y) / 2 + 8} width={w} height={8} rx={1.5}
