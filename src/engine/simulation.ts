@@ -4,7 +4,7 @@ import * as topo from './topology'
 import { exportScenario, parseScenario } from './serialize'
 import { expandFlows } from './flow'
 import { resolveLoss } from './loss'
-import { buildPacket, type PacketRequest } from './builder'
+import { buildFlow, buildPacket, type FlowRequest, type PacketRequest } from './builder'
 import { clearPositions, savePositions, withSavedPositions } from './layout'
 
 /** Ticks advanced per real second at 1x speed. */
@@ -222,6 +222,20 @@ class Simulation {
     this.source = r.scenario
     this.refresh()
     return true
+  }
+  /** Add a TCP flow starting at the current tick; returns an error key on failure. */
+  addFlow = (req: Omit<FlowRequest, 'start'>): { id: string } | { error: string } => {
+    const flows = this.source.flows ?? []
+    const id = `u${flows.filter((f) => /^u\d+$/.test(f.id)).length + 1}`
+    const r = buildFlow(this.source, { ...req, start: Math.ceil(this.state.time) }, id)
+    if ('error' in r) return r
+    this.source = { ...this.source, flows: [...flows, r.flow] }
+    this.refresh()
+    return { id }
+  }
+  removeFlow = (id: string) => {
+    this.source = { ...this.source, flows: this.source.flows?.filter((f) => f.id !== id) }
+    this.refresh()
   }
   renameNode = (id: string, label: string) => {
     this.source = topo.setNodeLabel(this.source, id, label)

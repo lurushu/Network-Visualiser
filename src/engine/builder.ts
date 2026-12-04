@@ -1,4 +1,4 @@
-import type { PacketSpec, Scenario } from './types'
+import type { FlowSpec, PacketSpec, Scenario } from './types'
 
 /** Shortest path (fewest hops) between two nodes over the links, or undefined if unreachable. */
 export function shortestPath(s: Scenario, from: string, to: string): string[] | undefined {
@@ -67,6 +67,39 @@ export function buildPacket(
         },
         payload: req.payload || '(empty)',
       },
+    },
+  }
+}
+
+export interface FlowRequest {
+  src: string
+  dst: string
+  segments: number
+  window: number
+  congestion: boolean
+  /** tick at which the handshake starts */
+  start: number
+}
+
+export const FLOW_LIMITS = { segments: [1, 200], window: [1, 50] } as const
+
+/** Build a TCP flow from a user request; returns an error key when it cannot be built. */
+export function buildFlow(
+  s: Scenario,
+  req: FlowRequest,
+  id: string,
+): { flow: FlowSpec } | { error: 'err.same' | 'err.noIp' | 'err.noRoute' | 'err.range' } {
+  if (req.src === req.dst) return { error: 'err.same' }
+  const src = s.nodes.find((n) => n.id === req.src)
+  const dst = s.nodes.find((n) => n.id === req.dst)
+  if (!src?.ip || !dst?.ip) return { error: 'err.noIp' }
+  if (!shortestPath(s, req.src, req.dst)) return { error: 'err.noRoute' }
+  const ok = (v: number, [lo, hi]: readonly [number, number]) => Number.isInteger(v) && v >= lo && v <= hi
+  if (!ok(req.segments, FLOW_LIMITS.segments) || !ok(req.window, FLOW_LIMITS.window)) return { error: 'err.range' }
+  return {
+    flow: {
+      id, src: req.src, dst: req.dst, segments: req.segments, window: req.window, start: req.start,
+      ...(req.congestion ? { congestion: true } : {}),
     },
   }
 }

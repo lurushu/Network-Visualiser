@@ -2,6 +2,7 @@ import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
 import { SPEEDS, sim } from '../engine/simulation'
 import { scenarios } from '../engine/scenarios'
+import FlowBuilder from './FlowBuilder'
 import ScenarioIO from './ScenarioIO'
 import PacketBuilder from './PacketBuilder'
 import PacketInspector from './PacketInspector'
@@ -100,6 +101,7 @@ export default function ControlPanel({ selected, onSelect }: { selected: string 
         </div>
 
         <PacketBuilder onCreated={onSelect} />
+        <FlowBuilder />
         <ScenarioIO />
       </div>
 

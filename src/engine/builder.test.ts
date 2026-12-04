@@ -46,3 +46,38 @@ describe('sim.addPacket', () => {
     expect(sim.addPacket({ src: 'pc1', dst: 'pc1', protocol: 'UDP', flags: '', payload: '' })).toEqual({ error: 'err.same' })
   })
 })
+
+import { buildFlow } from './builder'
+describe('buildFlow', () => {
+  const req = { src: 'pc1', dst: 'srv', segments: 10, window: 4, congestion: true, start: 7 }
+  it('builds a flow spec starting at the requested tick', () => {
+    expect(buildFlow(s, req, 'u1')).toEqual({
+      flow: { id: 'u1', src: 'pc1', dst: 'srv', segments: 10, window: 4, start: 7, congestion: true },
+    })
+    expect('congestion' in (buildFlow(s, { ...req, congestion: false }, 'u1') as { flow: object }).flow).toBe(false)
+  })
+  it('rejects invalid requests with an error key', () => {
+    expect(buildFlow(s, { ...req, dst: 'pc1' }, 'u1')).toEqual({ error: 'err.same' })
+    expect(buildFlow(s, { ...req, dst: 'sw' }, 'u1')).toEqual({ error: 'err.noIp' })
+    expect(buildFlow({ ...s, links: [] }, req, 'u1')).toEqual({ error: 'err.noRoute' })
+    for (const bad of [{ segments: 0 }, { segments: 201 }, { segments: 2.5 }, { window: 0 }, { window: 51 }])
+      expect(buildFlow(s, { ...req, ...bad }, 'u1')).toEqual({ error: 'err.range' })
+  })
+})
+
+describe('sim.addFlow', () => {
+  it('adds a flow that expands into packets, and removes it again', () => {
+    sim.loadScenario(s)
+    sim.seek(3)
+    const r = sim.addFlow({ src: 'pc2', dst: 'srv', segments: 5, window: 2, congestion: false })
+    expect(r).toEqual({ id: 'u1' })
+    let snap = sim.getSnapshot().scenario
+    expect(snap.flows?.[0]).toMatchObject({ id: 'u1', start: 3 })
+    expect(snap.packets.filter((p) => p.id.startsWith('u1-seg')).length).toBeGreaterThanOrEqual(5)
+    expect(sim.addFlow({ src: 'pc2', dst: 'pc2', segments: 5, window: 2, congestion: false })).toEqual({ error: 'err.same' })
+    sim.removeFlow('u1')
+    snap = sim.getSnapshot().scenario
+    expect(snap.flows).toEqual([])
+    expect(snap.packets.some((p) => p.id.startsWith('u1-'))).toBe(false)
+  })
+})
