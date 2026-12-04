@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+import { hexDump, toBytes } from '../engine/hex'
 import { useI18n } from '../i18n'
 import type { Key } from '../i18n/dict'
 import { useSimulation } from '../engine/useSimulation'
@@ -25,6 +27,8 @@ export default function PacketInspector({ selected }: { selected: string | null 
   const { scenario, time } = useSimulation()
   const pkt = scenario.packets.find((p) => p.id === selected) ?? lastPacket(scenario, time)
 
+  const rows = useMemo(() => (pkt ? hexDump(toBytes(pkt.headers)) : []), [pkt])
+
   return (
     <div className="flex min-h-0 flex-1 flex-col border-t border-line">
       <h2 className="flex items-center justify-between px-4 py-3 text-[11px] uppercase tracking-wider text-muted">
@@ -51,6 +55,18 @@ export default function PacketInspector({ selected }: { selected: string | null 
             <section>
               <h4 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.payload')}</h4>
               <p className="rounded border border-line bg-bg p-2 font-mono text-xs">{pkt.headers.payload}</p>
+            </section>
+            <section className="mt-4">
+              <h4 className="mb-1.5 text-[11px] font-semibold text-accent">{t('insp.hex')}</h4>
+              <pre className="overflow-x-auto rounded border border-line bg-bg p-2 font-mono text-[11px] leading-5 text-muted">
+                {rows.map((r) => (
+                  <div key={r.offset}>
+                    <span>{r.offset}  </span>
+                    <span className="text-fg">{r.hex.padEnd(23)}</span>
+                    <span>  {r.ascii}</span>
+                  </div>
+                ))}
+              </pre>
             </section>
           </>
         )}
