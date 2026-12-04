@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import SwitchTables from './SwitchTables'
 import EventLog from './EventLog'
 import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
@@ -133,6 +134,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
       >
         {t('stage.fit')}
       </button>
+      <SwitchTables />
       <EventLog onSelect={onSelect} />
       <p className="pointer-events-none absolute bottom-3 left-3 text-[11px] text-muted">{t('stage.hint')}</p>
     </main>

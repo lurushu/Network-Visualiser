@@ -1,0 +1,38 @@
+import { useI18n } from '../i18n'
+import { useSimulation } from '../engine/useSimulation'
+import { macTable } from '../engine/tables'
+
+export default function SwitchTables() {
+  const { t } = useI18n()
+  const { scenario, time } = useSimulation()
+  const switches = scenario.nodes.filter((n) => n.kind === 'switch')
+  if (switches.length === 0) return null
+  return (
+    <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2">
+      {switches.map((sw) => {
+        const rows = macTable(scenario, sw.id, time)
+        return (
+          <div key={sw.id} className="min-w-52 rounded-md border border-line bg-panel/90 p-2 backdrop-blur">
+            <h3 className="mb-1 text-[10px] uppercase tracking-wider text-muted">
+              {t('table.mac')} · {sw.label}
+            </h3>
+            {rows.length === 0 ? (
+              <p className="text-xs text-muted">{t('table.empty')}</p>
+            ) : (
+              <table className="font-mono text-[11px]">
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.mac}>
+                      <td className="pr-3">{r.mac}</td>
+                      <td className="text-accent">{r.port}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
