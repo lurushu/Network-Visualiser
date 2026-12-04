@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { addLink, addNode, nextIp, removeLink, removeNode } from './topology'
+import { placeholderScenario as s } from './scenarios'
+import { shortestPath } from './builder'
+import { sim } from './simulation'
+
+describe('topology editing', () => {
+  it('adds nodes with unique ids, labels and fresh IPs for hosts', () => {
+    const a = addNode(s, 'host', 10.4, 20)
+    expect(a.scenario.nodes.at(-1)).toMatchObject({ id: 'n1', label: 'Host-3', kind: 'host', x: 10, y: 20, ip: '10.0.0.100' })
+    const b = addNode(a.scenario, 'server', 0, 0)
+    expect(b.id).toBe('n2')
+    expect(b.scenario.nodes.at(-1)?.ip).toBe('10.0.0.101')
+    expect(addNode(s, 'switch', 0, 0).scenario.nodes.at(-1)?.ip).toBeUndefined()
+    expect(nextIp(s)).toBe('10.0.0.100')
+    expect(s.nodes).toHaveLength(5) // input untouched
+  })
+  it('links nodes, refusing self-links, duplicates and unknown nodes', () => {
+    const { scenario, id } = addNode(s, 'host', 0, 0)
+    const linked = addLink(scenario, id, 'sw')!
+    expect(linked.scenario.links.at(-1)).toEqual({ id: 'k1', a: 'n1', b: 'sw' })
+    expect(addLink(linked.scenario, 'sw', 'n1')).toBeUndefined()
+    expect(addLink(scenario, 'sw', 'sw')).toBeUndefined()
+    expect(addLink(scenario, 'sw', 'ghost')).toBeUndefined()
+    expect(shortestPath(linked.scenario, 'n1', 'srv')).toEqual(['n1', 'sw', 'rt', 'srv'])
+  })
+  it('removing a link drops the packets that used it', () => {
+    const r = removeLink(s, 'l4') // rt <-> srv
+    expect(r.links.map((l) => l.id)).not.toContain('l4')
+    expect(r.packets.map((p) => p.id)).toEqual(['p4']) // only the LAN packet survives
+  })
+  it('removing a node drops its links and the packets through it', () => {
+    const r = removeNode(s, 'sw')
+    expect(r.nodes.map((n) => n.id)).not.toContain('sw')
+    expect(r.links.map((l) => l.id)).toEqual(['l4'])
+    expect(r.packets).toEqual([])
+    expect(removeLink(s, 'nope')).toBe(s)
+  })
+})
+
+describe('sim topology ops', () => {
+  it('edits the topology and keeps layout reset sane', () => {
+    sim.loadScenario(s)
+    const id = sim.addNode('host', 1, 2)
+    expect(sim.addLink(id, 'sw')).toBe(true)
+    sim.moveNode('sw', 5, 5)
+    sim.resetLayout()
+    const { scenario } = sim.getSnapshot()
+    expect(scenario.nodes.find((n) => n.id === id)).toBeDefined() // added node survives
+    expect(scenario.nodes.find((n) => n.id === 'sw')?.x).toBe(340) // authored node is back in place
+    sim.removeNode(id)
+    expect(sim.getSnapshot().scenario.nodes.some((n) => n.id === id)).toBe(false)
+    expect(sim.getSnapshot().scenario.links.some((l) => l.a === id || l.b === id)).toBe(false)
+  })
+})

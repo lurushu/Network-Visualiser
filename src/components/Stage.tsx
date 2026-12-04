@@ -5,6 +5,11 @@ import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
 import { eventsOf, protocolColor, sim, visiblePackets } from '../engine/simulation'
 import { tcpStates } from '../engine/tcp'
+import type { NodeKind } from '../engine/types'
+
+type Sel = { type: 'node' | 'link'; id: string } | null
+type Tool = 'select' | 'link'
+const KINDS: NodeKind[] = ['host', 'switch', 'router', 'server']
 
 interface View { x: number; y: number; k: number }
 
@@ -15,6 +20,51 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
   const drag = useRef<{ x: number; y: number } | null>(null)
   const dragNode = useRef<string | null>(null)
+  const [edit, setEdit] = useState(false)
+  const [tool, setTool] = useState<Tool>('select')
+  const [sel, setSel] = useState<Sel>(null)
+  const [linkFrom, setLinkFrom] = useState<string | null>(null)
+
+  const leaveEdit = () => {
+    setEdit(false)
+    setTool('select')
+    setSel(null)
+    setLinkFrom(null)
+  }
+  const deleteSel = () => {
+    if (!sel) return
+    if (sel.type === 'node') sim.removeNode(sel.id)
+    else sim.removeLink(sel.id)
+    setSel(null)
+  }
+  useEffect(() => {
+    if (!edit) return
+    const onKey = (e: KeyboardEvent) => {
+      // never hijack Backspace/Delete while typing in a form field (e.g. the packet builder)
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName)) return
+      if (e.key === 'Delete' || e.key === 'Backspace') deleteSel()
+      else if (e.key === 'Escape') {
+        setLinkFrom(null)
+        setTool('select')
+        setSel(null)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edit, sel])
+  // switching scenarios invalidates any selection
+  useEffect(() => {
+    setSel(null)
+    setLinkFrom(null)
+  }, [scenario.id])
+
+  const addAtCenter = (kind: NodeKind) => {
+    const r = ref.current!.getBoundingClientRect()
+    const jitter = (scenario.nodes.length % 5) * 24
+    const id = sim.addNode(kind, (r.width / 2 - view.x) / view.k + jitter, (r.height / 2 - view.y) / view.k + jitter)
+    setSel({ type: 'node', id })
+  }
 
   const nodesRef = useRef(scenario.nodes)
   nodesRef.current = scenario.nodes
@@ -82,7 +132,13 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
           drag.current = null
           dragNode.current = null
         }}
-        onClick={(e) => e.target === e.currentTarget && onSelect(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget || (e.target as Element).tagName === 'rect') {
+            onSelect(null)
+            setSel(null)
+            setLinkFrom(null)
+          }
+        }}
       >
         <defs>
           <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -95,7 +151,23 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
             const a = node(l.a), b = node(l.b)
             return (
               <g key={l.id}>
-                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#3a3a42" strokeWidth={2} strokeDasharray={l.latency || l.loss ? '6 4' : undefined} />
+                <line
+                  x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+                  stroke={sel?.type === 'link' && sel.id === l.id ? '#3ecf8e' : '#3a3a42'}
+                  strokeWidth={2}
+                  strokeDasharray={l.latency || l.loss ? '6 4' : undefined}
+                />
+                {edit && (
+                  <line
+                    x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+                    stroke="transparent" strokeWidth={16} className="cursor-pointer"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setSel({ type: 'link', id: l.id })
+                    }}
+                  />
+                )}
                 {(l.latency !== undefined || l.loss !== undefined) && (
                   <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 8} textAnchor="middle" fill="#8b8b93" fontSize={10} fontFamily="monospace">
                     {[l.latency !== undefined && `${l.latency}t`, l.loss !== undefined && `${Math.round(l.loss * 100)}% loss`].filter(Boolean).join(' · ')}
@@ -114,8 +186,23 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
                 dragNode.current = n.id
                 ref.current!.setPointerCapture(e.pointerId)
               }}
+              onClick={(e) => {
+                if (!edit) return
+                e.stopPropagation()
+                if (tool === 'link') {
+                  if (!linkFrom) setLinkFrom(n.id)
+                  else {
+                    sim.addLink(linkFrom, n.id)
+                    setLinkFrom(null)
+                  }
+                } else setSel({ type: 'node', id: n.id })
+              }}
             >
-              <rect x={-32} y={-22} width={64} height={44} rx={8} fill="#17171a" stroke="#4a4a54" />
+              <rect
+                x={-32} y={-22} width={64} height={44} rx={8} fill="#17171a"
+                stroke={linkFrom === n.id || (sel?.type === 'node' && sel.id === n.id) ? '#3ecf8e' : '#4a4a54'}
+                strokeWidth={linkFrom === n.id || (sel?.type === 'node' && sel.id === n.id) ? 2 : 1}
+              />
               <text y={-2} textAnchor="middle" fill="#ededef" fontSize={12} fontWeight={600}>{n.label}</text>
               <text y={13} textAnchor="middle" fill="#8b8b93" fontSize={9} fontFamily="monospace">{n.ip ?? n.kind}</text>
               {tcp[n.id] && (
@@ -165,9 +252,41 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
       >
         {t('stage.resetLayout')}
       </button>
+      <button
+        onClick={() => (edit ? leaveEdit() : setEdit(true))}
+        className={`absolute right-3 top-[84px] rounded-md border px-3 py-1.5 text-xs ${
+          edit ? 'border-accent bg-accent text-black' : 'border-line bg-panel hover:bg-raised'
+        }`}
+      >
+        {t('edit.toggle')}
+      </button>
+      {edit && (
+        <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-1 rounded-md border border-line bg-panel/95 p-1 text-xs backdrop-blur">
+          {KINDS.map((k) => (
+            <button key={k} onClick={() => addAtCenter(k)} className="rounded px-2 py-1 hover:bg-raised">
+              + {t(`kind.${k}` as never)}
+            </button>
+          ))}
+          <span className="mx-1 h-4 w-px bg-line" />
+          <button
+            onClick={() => {
+              setTool(tool === 'link' ? 'select' : 'link')
+              setLinkFrom(null)
+            }}
+            className={`rounded px-2 py-1 ${tool === 'link' ? 'bg-fg text-bg' : 'hover:bg-raised'}`}
+          >
+            {t('edit.link')}
+          </button>
+          <button disabled={!sel} onClick={deleteSel} className="rounded px-2 py-1 hover:bg-raised disabled:opacity-40">
+            {t('edit.delete')}
+          </button>
+        </div>
+      )}
       <SwitchTables />
       <EventLog onSelect={onSelect} />
-      <p className="pointer-events-none absolute bottom-3 left-3 text-[11px] text-muted">{t('stage.hint')}</p>
+      <p className="pointer-events-none absolute bottom-3 left-3 text-[11px] text-muted">
+        {edit ? (tool === 'link' ? t(linkFrom ? 'edit.hintLink2' : 'edit.hintLink1') : t('edit.hint')) : t('stage.hint')}
+      </p>
     </main>
   )
 }

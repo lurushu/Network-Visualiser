@@ -1,5 +1,6 @@
-import type { PacketSpec, Scenario, SimState } from './types'
+import type { NetNode, PacketSpec, Scenario, SimState } from './types'
 import { placeholderScenario } from './scenarios'
+import * as topo from './topology'
 import { exportScenario, parseScenario } from './serialize'
 import { resolveLoss } from './loss'
 import { buildPacket, type PacketRequest } from './builder'
@@ -113,7 +114,9 @@ class Simulation {
   private refresh(patch: Partial<SimState> = {}) {
     const seed = patch.seed ?? this.state.seed
     const scenario = resolveLoss(this.source, seed)
-    this.set({ ...patch, seed, scenario, duration: durationOf(scenario) })
+    const duration = durationOf(scenario)
+    // editing can shorten the timeline; never leave the playhead beyond its end
+    this.set({ ...patch, seed, scenario, duration, time: Math.min(patch.time ?? this.state.time, duration) })
   }
 
   subscribe = (l: Listener) => {
@@ -184,7 +187,12 @@ class Simulation {
   /** Drop saved positions and restore the scenario's original layout (user packets are kept). */
   resetLayout = () => {
     clearPositions(this.source.id)
-    this.source = { ...this.source, nodes: this.baseNodes }
+    // authored nodes return to their original spot; nodes added in the editor stay where they are
+    const base = new Map(this.baseNodes.map((n) => [n.id, n]))
+    this.source = {
+      ...this.source,
+      nodes: this.source.nodes.map((n) => (base.has(n.id) ? { ...n, x: base.get(n.id)!.x, y: base.get(n.id)!.y } : n)),
+    }
     this.refresh()
   }
   /** Append a user-built packet at the current tick; returns an error key on failure. */
@@ -196,6 +204,28 @@ class Simulation {
     this.source = { ...this.source, packets: [...this.source.packets, r.packet] }
     this.refresh()
     return { id }
+  }
+  /** Topology editing: all of these change the authored scenario and rebuild the timeline. */
+  addNode = (kind: NetNode['kind'], x: number, y: number) => {
+    const r = topo.addNode(this.source, kind, x, y)
+    this.source = r.scenario
+    this.refresh()
+    return r.id
+  }
+  addLink = (a: string, b: string) => {
+    const r = topo.addLink(this.source, a, b)
+    if (!r) return false
+    this.source = r.scenario
+    this.refresh()
+    return true
+  }
+  removeNode = (id: string) => {
+    this.source = topo.removeNode(this.source, id)
+    this.refresh()
+  }
+  removeLink = (id: string) => {
+    this.source = topo.removeLink(this.source, id)
+    this.refresh()
   }
   setSpeed = (speed: number) => this.set({ speed })
   loadScenario = (scenario: Scenario) => {

@@ -1,0 +1,63 @@
+import type { NetLink, NetNode, NodeKind, Scenario } from './types'
+
+const LABEL: Record<NodeKind, string> = { host: 'Host', switch: 'Switch', router: 'Router', server: 'Server' }
+
+const nextId = (taken: Set<string>, prefix: string) => {
+  let n = 1
+  while (taken.has(`${prefix}${n}`)) n++
+  return `${prefix}${n}`
+}
+
+/** Next free 10.0.0.x address (starting at .100) for a host or server. */
+export function nextIp(s: Scenario): string {
+  const used = s.nodes.flatMap((n) => (n.ip?.startsWith('10.0.0.') ? [Number(n.ip.split('.')[3])] : []))
+  return `10.0.0.${Math.max(99, ...used) + 1}`
+}
+
+export function addNode(s: Scenario, kind: NodeKind, x: number, y: number): { scenario: Scenario; id: string } {
+  const id = nextId(new Set(s.nodes.map((n) => n.id)), 'n')
+  const same = s.nodes.filter((n) => n.kind === kind).length
+  const node: NetNode = {
+    id,
+    label: `${LABEL[kind]}-${same + 1}`,
+    kind,
+    x: Math.round(x),
+    y: Math.round(y),
+    ...(kind === 'host' || kind === 'server' ? { ip: nextIp(s) } : {}),
+  }
+  return { scenario: { ...s, nodes: [...s.nodes, node] }, id }
+}
+
+/** Connect two distinct nodes; returns undefined when the link would be invalid or a duplicate. */
+export function addLink(s: Scenario, a: string, b: string): { scenario: Scenario; id: string } | undefined {
+  const ids = new Set(s.nodes.map((n) => n.id))
+  if (a === b || !ids.has(a) || !ids.has(b)) return undefined
+  if (s.links.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) return undefined
+  const id = nextId(new Set(s.links.map((l) => l.id)), 'k')
+  const link: NetLink = { id, a, b }
+  return { scenario: { ...s, links: [...s.links, link] }, id }
+}
+
+const usesLink = (path: string[], a: string, b: string) =>
+  path.some((n, i) => i < path.length - 1 && ((n === a && path[i + 1] === b) || (n === b && path[i + 1] === a)))
+
+/** Remove a link and every packet that travels over it. */
+export function removeLink(s: Scenario, id: string): Scenario {
+  const link = s.links.find((l) => l.id === id)
+  if (!link) return s
+  return {
+    ...s,
+    links: s.links.filter((l) => l.id !== id),
+    packets: s.packets.filter((p) => !usesLink(p.path, link.a, link.b)),
+  }
+}
+
+/** Remove a node, its links and every packet that passes through it. */
+export function removeNode(s: Scenario, id: string): Scenario {
+  return {
+    ...s,
+    nodes: s.nodes.filter((n) => n.id !== id),
+    links: s.links.filter((l) => l.a !== id && l.b !== id),
+    packets: s.packets.filter((p) => !p.path.includes(id)),
+  }
+}
