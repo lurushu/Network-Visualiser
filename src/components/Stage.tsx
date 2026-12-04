@@ -9,6 +9,7 @@ import { eventsOf, protocolColor, sim, visiblePackets } from '../engine/simulati
 import { tcpStates } from '../engine/tcp'
 import { queueDepth } from '../engine/queue'
 import type { NodeKind } from '../engine/types'
+import { findFreeSpot } from '../engine/topology'
 
 type Sel = { type: 'node' | 'link'; id: string } | null
 type Tool = 'select' | 'link'
@@ -23,6 +24,10 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
   const drag = useRef<{ x: number; y: number } | null>(null)
   const dragNode = useRef<string | null>(null)
+  const downAt = useRef<{ x: number; y: number } | null>(null)
+  // the SVG captures the pointer while a node is pressed, so the browser aims the click at the SVG itself:
+  // node clicks are therefore detected on pointer-up, and that stray click must not clear the selection
+  const swallowClick = useRef(false)
   const [edit, setEdit] = useState(false)
   const [tool, setTool] = useState<Tool>('select')
   const [sel, setSel] = useState<Sel>(null)
@@ -62,10 +67,21 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
     setLinkFrom(null)
   }, [scenario.id])
 
+  const nodeClick = (id: string) => {
+    if (tool === 'link') {
+      if (!linkFrom) setLinkFrom(id)
+      else {
+        sim.addLink(linkFrom, id)
+        setLinkFrom(null)
+      }
+    } else setSel({ type: 'node', id })
+  }
+
   const addAtCenter = (kind: NodeKind) => {
     const r = ref.current!.getBoundingClientRect()
-    const jitter = (scenario.nodes.length % 5) * 24
-    const id = sim.addNode(kind, (r.width / 2 - view.x) / view.k + jitter, (r.height / 2 - view.y) / view.k + jitter)
+    // the middle of what is on screen, nudged to a spot that does not cover a node or a link
+    const spot = findFreeSpot(scenario, (r.width / 2 - view.x) / view.k, (r.height / 2 - view.y) / view.k)
+    const id = sim.addNode(kind, spot.x, spot.y)
     setSel({ type: 'node', id })
   }
 
@@ -116,6 +132,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
         className="size-full cursor-grab touch-none select-none active:cursor-grabbing"
         onWheel={onWheel}
         onPointerDown={(e) => {
+          swallowClick.current = false
           drag.current = { x: e.clientX, y: e.clientY }
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
@@ -131,11 +148,18 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
           drag.current = { x: e.clientX, y: e.clientY }
           setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }))
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
+          const id = dragNode.current, d = downAt.current
+          if (id && d && edit && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) nodeClick(id) // a click, not a drag
           drag.current = null
           dragNode.current = null
+          downAt.current = null
         }}
         onClick={(e) => {
+          if (swallowClick.current) {
+            swallowClick.current = false
+            return
+          }
           if (e.target === e.currentTarget || (e.target as Element).tagName === 'rect') {
             onSelect(null)
             setSel(null)
@@ -204,18 +228,9 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
               onPointerDown={(e) => {
                 e.stopPropagation()
                 dragNode.current = n.id
+                downAt.current = { x: e.clientX, y: e.clientY }
+                swallowClick.current = true
                 ref.current!.setPointerCapture(e.pointerId)
-              }}
-              onClick={(e) => {
-                if (!edit) return
-                e.stopPropagation()
-                if (tool === 'link') {
-                  if (!linkFrom) setLinkFrom(n.id)
-                  else {
-                    sim.addLink(linkFrom, n.id)
-                    setLinkFrom(null)
-                  }
-                } else setSel({ type: 'node', id: n.id })
               }}
             >
               <rect

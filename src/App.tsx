@@ -54,7 +54,7 @@ export default function App() {
   }, [])
 
   return (
-    <div className="grid h-full grid-cols-[220px_1fr_340px] text-sm">
+    <div className="grid h-full grid-cols-[220px_1fr_340px] grid-rows-[minmax(0,1fr)] overflow-hidden text-sm">
       <Sidebar module={module} onModule={openModule} />
       <Stage selected={selected} onSelect={setSelected} />
       <ControlPanel selected={selected} onSelect={setSelected} module={module} />

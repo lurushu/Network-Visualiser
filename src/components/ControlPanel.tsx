@@ -20,8 +20,9 @@ export default function ControlPanel({ selected, onSelect, module }: { selected:
   const lossy = scenario.links.some((l) => l.loss)
   const known = scenarios.map((s) => s.id)
   return (
-    <aside className="flex min-h-0 flex-col border-l border-line bg-panel">
-      <div className="flex flex-col gap-5 p-4">
+    <aside className="flex h-full min-h-0 flex-col border-l border-line bg-panel">
+      {/* the controls scroll on their own so the inspector below stays visible */}
+      <div className="flex min-h-0 flex-[5] flex-col gap-5 overflow-y-auto p-4">
         <h2 className="text-[11px] uppercase tracking-wider text-muted">{t('ctrl.title')}</h2>
 
         <div className="flex gap-2">

@@ -15,7 +15,7 @@ const Kbd = ({ children }: { children: string }) => (
 export default function Sidebar({ module, onModule }: { module: string; onModule: (id: string) => void }) {
   const { t, lang, setLang } = useI18n()
   return (
-    <aside className="flex flex-col gap-6 border-r border-line bg-panel p-4">
+    <aside className="flex min-h-0 flex-col gap-6 overflow-y-auto border-r border-line bg-panel p-4">
       <h1 className="flex items-center gap-2 text-[13px] font-semibold tracking-tight">
         <span className="size-2 rounded-full bg-accent" />
         {t('app.title')}

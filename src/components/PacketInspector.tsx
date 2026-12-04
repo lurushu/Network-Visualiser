@@ -37,7 +37,7 @@ export default function PacketInspector({ selected }: { selected: string | null 
   const rows = useMemo(() => (pkt ? hexDump(toBytes(pkt.headers)) : []), [pkt])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col border-t border-line">
+    <div className="flex min-h-[240px] flex-[4] flex-col border-t border-line">
       <h2 className="flex items-center justify-between px-4 py-3 text-[11px] uppercase tracking-wider text-muted">
         {t('insp.title')}
         {pkt && <span className="font-mono normal-case text-fg">#{pkt.id}</span>}

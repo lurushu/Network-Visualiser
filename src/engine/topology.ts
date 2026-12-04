@@ -111,3 +111,37 @@ export function setLinkProps(s: Scenario, id: string, props: LinkProps): Scenari
     }),
   }
 }
+
+const distToSegment = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+  const dx = bx - ax, dy = by - ay
+  const len2 = dx * dx + dy * dy
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2))
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+}
+
+export const MIN_NODE_GAP = 90
+export const MIN_LINK_GAP = 45
+
+/**
+ * A spot near (cx, cy) that does not sit on top of an existing node or link, searching outwards
+ * in rings. Falls back to (cx, cy) if the canvas is completely full.
+ */
+export function findFreeSpot(s: Scenario, cx: number, cy: number): { x: number; y: number } {
+  const free = (x: number, y: number) =>
+    s.nodes.every((n) => Math.hypot(n.x - x, n.y - y) >= MIN_NODE_GAP) &&
+    s.links.every((l) => {
+      const a = s.nodes.find((n) => n.id === l.a), b = s.nodes.find((n) => n.id === l.b)
+      return !a || !b || distToSegment(x, y, a.x, a.y, b.x, b.y) >= MIN_LINK_GAP
+    })
+  if (free(cx, cy)) return { x: cx, y: cy }
+  for (let ring = 1; ring <= 12; ring++) {
+    const r = ring * 70
+    const steps = ring * 8
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * Math.PI * 2
+      const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a)
+      if (free(x, y)) return { x: Math.round(x), y: Math.round(y) }
+    }
+  }
+  return { x: cx, y: cy }
+}

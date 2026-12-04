@@ -88,3 +88,40 @@ describe('bottleneck properties', () => {
     expect('queueLimit' in link(setLinkProps(s, 'l3', { queueLimit: 4 }))).toBe(false)
   })
 })
+
+import { findFreeSpot, MIN_LINK_GAP, MIN_NODE_GAP } from './topology'
+describe('findFreeSpot', () => {
+  const clear = (sc: typeof s, p: { x: number; y: number }) =>
+    sc.nodes.every((n) => Math.hypot(n.x - p.x, n.y - p.y) >= MIN_NODE_GAP - 1) &&
+    sc.links.every((l) => {
+      const a = sc.nodes.find((n) => n.id === l.a)!, b = sc.nodes.find((n) => n.id === l.b)!
+      const dx = b.x - a.x, dy = b.y - a.y
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)))
+      return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)) >= MIN_LINK_GAP - 1
+    })
+
+  it('keeps the requested spot when it is already free', () => {
+    expect(findFreeSpot(s, 450, 450)).toEqual({ x: 450, y: 450 })
+  })
+  it('moves off a node and off a link (the bug: new nodes landed on the switch-router link)', () => {
+    const onLink = findFreeSpot(s, 450, 230) // exactly between the switch and the router
+    expect(onLink).not.toEqual({ x: 450, y: 230 })
+    expect(clear(s, onLink)).toBe(true)
+    const onNode = findFreeSpot(s, 340, 230) // exactly on the switch
+    expect(clear(s, onNode)).toBe(true)
+  })
+  it('stays close to where it was asked for and is deterministic', () => {
+    const p = findFreeSpot(s, 450, 230)
+    expect(Math.hypot(p.x - 450, p.y - 230)).toBeLessThanOrEqual(70 * 3)
+    expect(findFreeSpot(s, 450, 230)).toEqual(p)
+  })
+  it('finds a spot repeatedly as the canvas fills up', () => {
+    let sc = s
+    for (let i = 0; i < 8; i++) {
+      const p = findFreeSpot(sc, 450, 230)
+      expect(clear(sc, p)).toBe(true)
+      sc = addNode(sc, 'host', p.x, p.y).scenario
+    }
+    expect(sc.nodes).toHaveLength(13)
+  })
+})
