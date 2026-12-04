@@ -67,6 +67,30 @@ export default function PropertyPanel({ sel }: { sel: { type: 'node' | 'link'; i
               onKeyDown={(e) => commit(e, () => {})}
             />
           </label>
+          <label className="flex items-center justify-between gap-2 text-muted">
+            {t('prop.service')}
+            <input
+              key={`${link.id}-svc-${link.serviceTicks}`}
+              className={input}
+              type="number" min={0} step={1} placeholder="–"
+              defaultValue={link.serviceTicks ?? ''}
+              onBlur={(e) => commit(e, (v) => sim.setLink(link.id, { serviceTicks: num(v) }))}
+              onKeyDown={(e) => commit(e, () => {})}
+            />
+          </label>
+          {link.serviceTicks !== undefined && (
+            <label className="flex items-center justify-between gap-2 text-muted">
+              {t('prop.queue')}
+              <input
+                key={`${link.id}-q-${link.queueLimit}`}
+                className={input}
+                type="number" min={1} step={1} placeholder="8"
+                defaultValue={link.queueLimit ?? ''}
+                onBlur={(e) => commit(e, (v) => sim.setLink(link.id, { queueLimit: num(v) }))}
+                onKeyDown={(e) => commit(e, () => {})}
+              />
+            </label>
+          )}
         </div>
       )}
     </div>

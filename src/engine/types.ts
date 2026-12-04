@@ -25,6 +25,13 @@ export interface NetLink {
   latency?: number
   /** probability (0..1) that a packet is lost on this link */
   loss?: number
+  /**
+   * Bottleneck model (flows only): ticks the link needs to transmit one packet. Packets queue
+   * behind each other, so delay grows with load.
+   */
+  serviceTicks?: number
+  /** max packets queued or in service on a bottleneck link (default 8); more are dropped */
+  queueLimit?: number
 }
 
 export interface PacketHeaders {
@@ -43,6 +50,8 @@ export interface PacketSpec {
   hopTicks: number
   /** index in `path` of the node where the packet is lost (never forwarded further) */
   dropAtHop?: number
+  /** extra ticks spent queueing on hop i (path[i] -> path[i+1]); decided by the flow simulator */
+  hopExtra?: number[]
   /** control packets in demos that must not be hit by random link loss */
   lossExempt?: boolean
   headers: PacketHeaders

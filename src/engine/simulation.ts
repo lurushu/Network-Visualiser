@@ -18,7 +18,7 @@ export const lastHop = (p: PacketSpec) => p.dropAtHop ?? p.path.length - 1
 export function hopDuration(s: Scenario, p: PacketSpec, i: number): number {
   const a = p.path[i], b = p.path[i + 1]
   const link = s.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))
-  return link?.latency ?? p.hopTicks
+  return (link?.latency ?? p.hopTicks) + (p.hopExtra?.[i] ?? 0)
 }
 
 /** Tick at which packet `p` arrives at path[i] (i = 0 is the departure tick). */
@@ -241,7 +241,7 @@ class Simulation {
     this.source = topo.setNodeLabel(this.source, id, label)
     this.refresh()
   }
-  setLink = (id: string, props: { latency?: number | null; loss?: number | null }) => {
+  setLink = (id: string, props: topo.LinkProps) => {
     this.source = topo.setLinkProps(this.source, id, props)
     this.refresh()
   }

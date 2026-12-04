@@ -157,3 +157,67 @@ describe('congestion control', () => {
     expect(expandFlows({ ...lossless, flows: [flow] }, 2).traces).toEqual([]) // flow without congestion control
   })
 })
+
+import { bottleneckScenario as bn } from './scenarios'
+import { hopDuration } from './simulation'
+
+describe('bottleneck queueing', () => {
+  const s: Scenario = { ...bn, packets: [] }
+  const bflow = bn.flows![0]
+  const cross = (p: PacketSpec) => {
+    const i = p.path.findIndex((n, k) => (n === 'sw' && p.path[k + 1] === 'rt') || (n === 'rt' && p.path[k + 1] === 'sw'))
+    return i
+  }
+
+  it('is deterministic and independent of the random-loss seed (the link has no random loss)', () => {
+    const a = JSON.stringify(simulateFlow(s, bflow, 1))
+    expect(JSON.stringify(simulateFlow(s, bflow, 99))).toBe(a)
+  })
+  it('creates congestion drops purely from the finite queue', () => {
+    const ps = simulateFlow(s, bflow, 1)
+    const drops = ps.filter((p) => p.dropAtHop !== undefined)
+    expect(drops.length).toBeGreaterThan(0)
+    // every drop happens at the bottleneck link's far side, on the way in or out
+    for (const d of drops) expect(['sw', 'rt']).toContain(d.path[d.dropAtHop! - 1])
+    expect(drops.some((d) => /-seg\d+/.test(d.id))).toBe(true)
+  })
+  it('serves packets no faster than serviceTicks and delays them behind earlier ones', () => {
+    const ps = simulateFlow(s, bflow, 1).filter((p) => p.hopExtra && (p.dropAtHop === undefined || p.dropAtHop > cross(p)))
+    const exits = ps
+      .map((p) => {
+        const i = cross(p)
+        const enter = arrivalAt(s, p, i)
+        return { enter, leave: enter + hopDuration(s, p, i) - 2 /* link latency = hopTicks */ }
+      })
+      .sort((a, b) => a.leave - b.leave)
+    for (let k = 1; k < exits.length; k++) expect(exits[k].leave - exits[k - 1].leave).toBeGreaterThanOrEqual(3)
+    expect(Math.max(...ps.map((p) => p.hopExtra![cross(p)]))).toBeGreaterThan(3) // someone had to wait
+  })
+  it('never holds more than queueLimit packets', () => {
+    const ps = simulateFlow(s, bflow, 1).filter((p) => p.hopExtra && cross(p) >= 0 && (p.dropAtHop === undefined || p.dropAtHop > cross(p)))
+    const spans = ps.map((p) => {
+      const enter = arrivalAt(s, p, cross(p))
+      return [enter, enter + p.hopExtra![cross(p)]] as const
+    })
+    for (const [t] of spans) expect(spans.filter(([a, d]) => a <= t && d > t).length).toBeLessThanOrEqual(5)
+  })
+  it('makes cwnd react to queue drops (halving or collapse) and keeps the flow completing', () => {
+    const { packets, trace } = simulateFlowDetailed(s, bflow, 1)
+    expect(trace.points.some((p, i) => i > 0 && p.ssthresh < trace.points[i - 1].ssthresh)).toBe(true)
+    expect(delivered(packets)).toBeGreaterThanOrEqual(35)
+  })
+  it('keeps lossless-link behaviour unchanged (no hopExtra without serviceTicks)', () => {
+    expect(simulateFlow(lossless, flow, 1).some((p) => p.hopExtra)).toBe(false)
+  })
+})
+
+describe('one collapse per loss episode', () => {
+  it('never records two collapses in a row without an ACK in between', () => {
+    const cases: [Scenario, number][] = [[{ ...bn, packets: [] }, 1], [lossy(0.2), 3], [lossy(0.2), 8], [lossy(0.3), 5]]
+    for (const [sc, seed] of cases) {
+      const { points } = simulateFlowDetailed(sc, { ...flow, segments: 40, window: 16, congestion: true }, seed).trace
+      // points[0] is the initial window, not a collapse, so a lost first segment may legitimately give 1, 1
+      for (let i = 2; i < points.length; i++) expect(points[i - 1].cwnd === 1 && points[i].cwnd === 1).toBe(false)
+    }
+  })
+})

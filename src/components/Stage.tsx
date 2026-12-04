@@ -157,7 +157,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
                   x1={a.x} y1={a.y} x2={b.x} y2={b.y}
                   stroke={sel?.type === 'link' && sel.id === l.id ? '#3ecf8e' : '#3a3a42'}
                   strokeWidth={2}
-                  strokeDasharray={l.latency || l.loss ? '6 4' : undefined}
+                  strokeDasharray={l.latency || l.loss || l.serviceTicks ? '6 4' : undefined}
                 />
                 {edit && (
                   <line
@@ -170,9 +170,9 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
                     }}
                   />
                 )}
-                {(l.latency !== undefined || l.loss !== undefined) && (
+                {(l.latency !== undefined || l.loss !== undefined || l.serviceTicks !== undefined) && (
                   <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 8} textAnchor="middle" fill="#8b8b93" fontSize={10} fontFamily="monospace">
-                    {[l.latency !== undefined && `${l.latency}t`, l.loss !== undefined && `${Math.round(l.loss * 100)}% loss`].filter(Boolean).join(' · ')}
+                    {[l.latency !== undefined && `${l.latency}t`, l.loss !== undefined && `${Math.round(l.loss * 100)}% loss`, l.serviceTicks !== undefined && `${l.serviceTicks}t/pkt · q${l.queueLimit ?? 8}`].filter(Boolean).join(' · ')}
                   </text>
                 )}
               </g>

@@ -170,6 +170,17 @@ export const congestionScenario: Scenario = {
   flows: [{ id: 'c', src: 'pc1', dst: 'srv', segments: 40, window: 16, start: 0, congestion: true }],
 }
 
+export const bottleneckScenario: Scenario = {
+  id: 'bottleneck',
+  nameKey: 'scenario.bottleneck.name',
+  descKey: 'scenario.bottleneck.desc',
+  nodes: lan,
+  // switch -> router transmits one packet per 3 ticks and buffers at most 5: congestion without random loss
+  links: lanLinks.map((l) => (l.id === 'l3' ? { ...l, serviceTicks: 3, queueLimit: 5 } : l)),
+  packets: [],
+  flows: [{ id: 'b', src: 'pc1', dst: 'srv', segments: 40, window: 24, start: 0, congestion: true }],
+}
+
 const fwd = ['pc1', 'sw', 'rt', 'srv']
 const back = [...fwd].reverse()
 
@@ -192,4 +203,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario]

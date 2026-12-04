@@ -70,11 +70,18 @@ export function setNodeLabel(s: Scenario, id: string, label: string): Scenario {
   return { ...s, nodes: s.nodes.map((n) => (n.id === id ? { ...n, label: trimmed } : n)) }
 }
 
+export interface LinkProps {
+  latency?: number | null
+  loss?: number | null
+  serviceTicks?: number | null
+  queueLimit?: number | null
+}
+
 /**
  * Set link properties. `null` (or an invalid value) clears the property:
  * latency must be > 0 ticks, loss is a probability in (0, 1] (0 means "no loss" and is removed).
  */
-export function setLinkProps(s: Scenario, id: string, props: { latency?: number | null; loss?: number | null }): Scenario {
+export function setLinkProps(s: Scenario, id: string, props: LinkProps): Scenario {
   return {
     ...s,
     links: s.links.map((l) => {
@@ -87,6 +94,17 @@ export function setLinkProps(s: Scenario, id: string, props: { latency?: number 
       if ('loss' in props) {
         if (props.loss != null && Number.isFinite(props.loss) && props.loss > 0) next.loss = Math.min(1, props.loss)
         else delete next.loss
+      }
+      if ('serviceTicks' in props) {
+        if (props.serviceTicks != null && Number.isFinite(props.serviceTicks) && props.serviceTicks > 0) next.serviceTicks = Math.round(props.serviceTicks * 10) / 10
+        else {
+          delete next.serviceTicks
+          delete next.queueLimit // a queue limit means nothing without a bottleneck
+        }
+      }
+      if ('queueLimit' in props && next.serviceTicks !== undefined) {
+        if (props.queueLimit != null && Number.isFinite(props.queueLimit) && props.queueLimit >= 1) next.queueLimit = Math.floor(props.queueLimit)
+        else delete next.queueLimit
       }
       return next
     }),

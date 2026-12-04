@@ -4,6 +4,7 @@ import { arrivalAt, lastHop } from './simulation'
 import type { CwndPoint, FlowSpec, FlowTrace, PacketSpec, Scenario } from './types'
 
 export const DUP_ACK_THRESHOLD = 3
+export const DEFAULT_QUEUE = 8
 export const MAX_TX = 4 // original transmission + 3 retransmissions
 
 type Ev =
@@ -42,7 +43,13 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
   const empty = { packets: [] as PacketSpec[], trace: { flowId: f.id, points: [] as CwndPoint[] } }
   if (!path || path.length < 2 || !src?.ip || !dst?.ip) return empty
   const back = [...path].reverse()
-  const rto = f.rto ?? Math.ceil(2.5 * pathRtt(s, path))
+  const linkOf = (a: string, b: string) => s.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))
+  // a full queue adds up to serviceTicks x queueLimit of delay per bottleneck; leave room for it in the RTO
+  const queueDelay = path.slice(1).reduce((sum, n, i) => {
+    const l = linkOf(path[i], n)
+    return sum + (l?.serviceTicks ? l.serviceTicks * (l.queueLimit ?? DEFAULT_QUEUE) : 0)
+  }, 0)
+  const rto = f.rto ?? Math.ceil(2.5 * (pathRtt(s, path) + queueDelay))
   const packets: PacketSpec[] = []
   const events: Ev[] = []
 
@@ -58,11 +65,39 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
       },
     }
   }
-  /** Register a packet, decide its fate, and return its arrival tick (undefined if lost). */
+  // packets accepted by each bottleneck link: when they arrived and when they finish transmission
+  const queues = new Map<string, { arr: number; dep: number }[]>()
+
+  /**
+   * Register a packet and decide its fate: queueing on bottleneck links (delay or tail drop),
+   * then seeded random loss. Returns its arrival tick, or undefined if it is lost.
+   * Handshake packets (`lossless`) bypass both.
+   */
   const launch = (p: PacketSpec, lossless = false): number | undefined => {
-    const drop = lossless ? undefined : lossHop(s, p, seed)
-    packets.push(drop === undefined ? p : { ...p, dropAtHop: drop })
-    return drop === undefined ? arrivalAt(s, p, lastHop(p)) : undefined
+    const random = lossless ? undefined : lossHop(s, p, seed)
+    const extra: number[] = []
+    let drop: number | undefined
+    let t = p.start
+    for (let i = 0; i < (random ?? p.path.length - 1); i++) {
+      const link = linkOf(p.path[i], p.path[i + 1])
+      let wait = 0
+      if (!lossless && link?.serviceTicks) {
+        const q = queues.get(link.id) ?? []
+        if (q.filter((e) => e.arr <= t && e.dep > t).length >= (link.queueLimit ?? DEFAULT_QUEUE)) {
+          drop = i + 1 // tail drop: queue is full
+          break
+        }
+        const dep = Math.max(t, ...q.filter((e) => e.arr <= t).map((e) => e.dep)) + link.serviceTicks
+        queues.set(link.id, [...q, { arr: t, dep }])
+        wait = dep - t
+      }
+      extra.push(wait)
+      t += (link?.latency ?? p.hopTicks) + wait
+    }
+    drop ??= random
+    const out: PacketSpec = { ...p, ...(extra.some(Boolean) ? { hopExtra: extra } : {}), ...(drop !== undefined ? { dropAtHop: drop } : {}) }
+    packets.push(out)
+    return drop === undefined ? arrivalAt(s, out, lastHop(out)) : undefined
   }
 
   // --- handshake (never lost, so the flow always starts) ---
@@ -94,6 +129,7 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
   const trace: CwndPoint[] = []
   let cwnd = f.congestion ? 1 : f.window
   let ssthresh = f.window
+  let collapsed = false // one window collapse per loss episode, however many timers fire
   const mark = (tick: number) => {
     if (f.congestion) trace.push({ tick, cwnd: Math.round(cwnd * 100) / 100, ssthresh })
   }
@@ -126,6 +162,7 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
         }
         base = e.ack
         dup = 0
+        collapsed = false
         pump(e.tick)
       } else if (e.ack === base && base <= f.segments && ++dup === DUP_ACK_THRESHOLD) {
         if (f.congestion) {
@@ -136,10 +173,11 @@ export function simulateFlowDetailed(s: Scenario, f: FlowSpec, seed: number): { 
         send(base, e.tick, 'fast')
       }
     } else if (e.seq >= base && (tx.get(e.seq) ?? 0) === e.tx + 1) {
-      if (f.congestion) {
+      if (f.congestion && !collapsed) {
         ssthresh = Math.max(2, Math.floor(cwnd / 2))
         cwnd = 1 // timeout: back to slow start
         dup = 0
+        collapsed = true
         mark(e.tick)
       }
       send(e.seq, e.tick, 'rto') // RTO fired and this was the latest transmission of an unacked segment

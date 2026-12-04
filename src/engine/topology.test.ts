@@ -72,3 +72,19 @@ describe('property editing', () => {
     expect('latency' in (s.links.find((l) => l.id === 'l3') as object)).toBe(false) // input untouched
   })
 })
+
+describe('bottleneck properties', () => {
+  const link = (sc: typeof s) => sc.links.find((l) => l.id === 'l3')!
+  it('sets serviceTicks and queueLimit, and drops the limit when the bottleneck is removed', () => {
+    const a = setLinkProps(s, 'l3', { serviceTicks: 3 })
+    expect(link(a).serviceTicks).toBe(3)
+    const b = setLinkProps(a, 'l3', { queueLimit: 5.9 })
+    expect(link(b).queueLimit).toBe(5)
+    expect('queueLimit' in link(setLinkProps(b, 'l3', { queueLimit: 0 }))).toBe(false)
+    const c = setLinkProps(b, 'l3', { serviceTicks: null })
+    expect('serviceTicks' in link(c) || 'queueLimit' in link(c)).toBe(false)
+  })
+  it('ignores a queue limit on a link without a bottleneck', () => {
+    expect('queueLimit' in link(setLinkProps(s, 'l3', { queueLimit: 4 }))).toBe(false)
+  })
+})
