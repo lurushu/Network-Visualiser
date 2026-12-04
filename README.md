@@ -22,7 +22,7 @@ npm run e2e      # Playwright uçtan uca testleri (üretim paketini bir tarayıc
 |---|---|
 | Sol | Modül menüsü (Genel Bakış, TCP ve Taşıma, DNS ve ARP, Yönlendirme ve ICMP: her biri senaryo kütüphanesinin tematik bir dilimi), TR/EN geçişi, klavye kısayolları |
 | Orta | SVG ağ haritası: yakınlaştırma/kaydırma, "Sığdır", düğüm sürükleme, olay günlüğü, switch MAC ve router yönlendirme tabloları, cwnd grafiği, darboğaz bağlantılarda canlı kuyruk göstergesi |
-| Sağ | Oynat/Duraklat, adım, sıfırla, hız (0.25x–4x), zaman kaydırıcısı, senaryolar, akış istatistikleri (alınan/giden/kayıp/tekrar/bitiş), paket/akış oluşturucu, JSON içe/dışa aktarma, Paket İnceleyici |
+| Sağ | Oynat/Duraklat, adım, sıfırla, hız (0.25x–4x), zaman kaydırıcısı, senaryolar, akış istatistikleri (alınan/giden/kayıp/tekrar/bitiş), paket/akış oluşturucu, JSON içe/dışa aktarma, paket ve olay günlüğü CSV dışa aktarma, Paket İnceleyici |
 
 **Duyarlı düzen:** ≥1024px üç sütun; 768–1023px üstte menü çubuğu, altında sahne ve sağ panel; daha dar ekranda her şey alt alta dizilir ve sayfa kaydırılır. Sahnedeki tablolar/cwnd grafiği "Bilgi" düğmesiyle açılıp kapanır (geniş ekranda varsayılan açık). Erişilebilirlik: axe-core denetimi dört genişlikte sıfır ihlal verir (e2e testinde korunur); paketler ve (düzenleme modunda) düğümler klavyeyle odaklanıp `Enter` ile seçilir; odaktaki düğme/bağlantıda `Space` oynatmayı değil o öğeyi tetikler.
 
@@ -66,6 +66,8 @@ yazılmış senaryo ──► resolveLoss (tohumlu bağlantı kaybı + TCP yenid
 - Başlık alanındaki TTL paketin çıkış değeridir; hop başına değer (yalnızca router'lar düşürür) inceleyicideki "Hop başına TTL" satırında ayrıca hesaplanıp gösterilir.
 - Hex görünümü örnekleyicidir: IP checksum 0'dır, ARP yalnızca Ethernet başlığı + payload içerir.
 - FIN ile kapanış akışlarda isteğe bağlıdır ("Bitince FIN ile kapat", JSON'da `close: true`): tüm veri onaylanınca dört yönlü FIN-ACK-FIN-ACK yapılır; gönderen TIME_WAIT, alıcı CLOSED olur. Kapanış paketleri bağlantı kaybına tabidir: kaybolan FIN veya ACK için istek tarafı RTO sonrası yeniden gönderir (en fazla 4 deneme, sonra yarım açık kalır; son ACK kaybolursa alıcı kendi FIN'ini yeniden yollar). TIME_WAIT zamanlayıcısı, eşzamanlı kapanış ve RST yoktur. Durumlar düğüm başına tutulduğundan, aynı düğümden birden fazla akış başlatılırsa durum göstergesi karışabilir.
+
+**CSV dışa aktarma:** "Paketler CSV" simüle edilen tüm paketleri (yeniden gönderimler ve akış paketleri dahil) başlıklarıyla, durumuyla (iletildi / nerede düştü) ve yük metniyle; "Olay günlüğü CSV" her sıçrama ve düşüşü zaman sırasıyla yazar. Dosyalar UTF-8 BOM'ludur (Excel'de Türkçe karakterler bozulmaz). İçe aktarılan JSON güvenilmez sayıldığından, `=`, `+`, `@` ile başlayan ya da eksi + metin biçimindeki hücrelerin başına `'` konur (elektronik tablo formülü çalışmasın diye).
 
 ## Senaryo JSON biçimi
 

@@ -284,3 +284,13 @@ test('web page load scenario walks through DNS, TCP, TLS and HTTP', async ({ pag
   const log = await page.getByText('Event log', { exact: false }).first().locator('xpath=..').innerText()
   expect(log).toMatch(/TCP/)
 })
+
+test('CSV export downloads packets and the event log', async ({ page }) => {
+  for (const [name, file, head] of [['Packets CSV', /\.packets\.csv$/, 'id,start,end,status'], ['Event log CSV', /\.events\.csv$/, 'tick,kind,reason,packet']] as const) {
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).click()])
+    expect(dl.suggestedFilename()).toMatch(file)
+    const text = (await readFile((await dl.path())!, 'utf8')).replace(/^\uFEFF/, '')
+    expect(text.startsWith(head)).toBe(true)
+    expect(text.trim().split('\r\n').length).toBeGreaterThan(2)
+  }
+})

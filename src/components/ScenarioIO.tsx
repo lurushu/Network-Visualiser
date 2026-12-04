@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { useSimulation } from '../engine/useSimulation'
 import { sim } from '../engine/simulation'
+import { eventsCsv, packetsCsv } from '../engine/export'
 import { confirmDiscard } from './guard'
 
 const btn =
@@ -13,15 +14,17 @@ export default function ScenarioIO() {
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const download = () => {
-    const name = scenario.name ?? t(scenario.nameKey as never)
-    const url = URL.createObjectURL(new Blob([sim.exportJson(name)], { type: 'application/json' }))
+  const save = (content: string, type: string, filename: string) => {
+    const url = URL.createObjectURL(new Blob([content], { type }))
     const a = document.createElement('a')
     a.href = url
-    a.download = `${scenario.id}.scenario.json`
+    a.download = filename
     a.click()
     URL.revokeObjectURL(url)
   }
+  const download = () => save(sim.exportJson(scenario.name ?? t(scenario.nameKey as never)), 'application/json', `${scenario.id}.scenario.json`)
+  // BOM so Excel reads the UTF-8 file (Turkish characters) correctly
+  const csvFile = (content: string, suffix: string) => save('﻿' + content, 'text/csv;charset=utf-8', `${scenario.id}.${suffix}.csv`)
 
   const upload = async (file: File) => {
     if (!confirmDiscard(t('warn.discard'))) return
@@ -45,6 +48,10 @@ export default function ScenarioIO() {
             e.target.value = ''
           }}
         />
+      </div>
+      <div className="mt-2 flex gap-2">
+        <button className={btn} onClick={() => csvFile(packetsCsv(scenario), 'packets')}>{t('io.packetsCsv')}</button>
+        <button className={btn} onClick={() => csvFile(eventsCsv(scenario), 'events')}>{t('io.eventsCsv')}</button>
       </div>
       {error && (
         <p className="mt-2 text-xs text-red-400">
