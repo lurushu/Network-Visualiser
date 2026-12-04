@@ -110,7 +110,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
               <text y={-2} textAnchor="middle" fill="#ededef" fontSize={12} fontWeight={600}>{n.label}</text>
               <text y={13} textAnchor="middle" fill="#8b8b93" fontSize={9} fontFamily="monospace">{n.ip ?? n.kind}</text>
               {tcp[n.id] && (
-                <text y={38} textAnchor="middle" fill={tcp[n.id] === 'ESTABLISHED' ? '#3ecf8e' : '#f5a524'} fontSize={10} fontFamily="monospace">
+                <text y={38} textAnchor="middle" fill={tcp[n.id] === 'ESTABLISHED' ? '#3ecf8e' : tcp[n.id] === 'CLOSED' ? '#8b8b93' : '#f5a524'} fontSize={10} fontFamily="monospace">
                   {tcp[n.id]}
                 </text>
               )}

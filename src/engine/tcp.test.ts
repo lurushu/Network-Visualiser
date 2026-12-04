@@ -37,3 +37,20 @@ describe('packet loss', () => {
     expect(durationOf(loss)).toBe(30)
   })
 })
+
+import { tcpSessionScenario as session } from './scenarios'
+describe('tcp teardown', () => {
+  it('walks both endpoints through the FIN sequence', () => {
+    const at = (t: number) => tcpStates(session, t)
+    expect(at(30)).toEqual({ pc1: 'ESTABLISHED', srv: 'ESTABLISHED' }) // data exchanged, state unchanged
+    expect(at(35)).toMatchObject({ pc1: 'FIN_WAIT_1' })
+    expect(at(41)).toMatchObject({ srv: 'CLOSE_WAIT' })
+    expect(at(48)).toMatchObject({ pc1: 'FIN_WAIT_2' })
+    expect(at(49)).toMatchObject({ srv: 'LAST_ACK' })
+    expect(at(55)).toMatchObject({ pc1: 'TIME_WAIT' })
+    expect(at(62)).toEqual({ pc1: 'TIME_WAIT', srv: 'CLOSED' })
+  })
+  it('does not leave ESTABLISHED on plain data segments', () => {
+    expect(transition('ESTABLISHED', 'rx', new Set(['PSH', 'ACK']))).toBe('ESTABLISHED')
+  })
+})

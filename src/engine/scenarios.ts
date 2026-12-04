@@ -117,4 +117,26 @@ export const tcpLossScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario]
+const fwd = ['pc1', 'sw', 'rt', 'srv']
+const back = [...fwd].reverse()
+
+export const tcpSessionScenario: Scenario = {
+  id: 'tcp-session',
+  nameKey: 'scenario.session.name',
+  descKey: 'scenario.session.desc',
+  nodes: lan,
+  links: lanLinks,
+  packets: [
+    mk('s-syn', fwd, 0, A, S, [49155, 80, 'SYN'], 'TCP', 'SYN'),
+    mk('s-synack', back, 7, S, A, [80, 49155, 'SYN, ACK'], 'TCP', 'SYN-ACK'),
+    mk('s-ack', fwd, 14, A, S, [49155, 80, 'ACK'], 'TCP', 'ACK'),
+    mk('s-data', fwd, 21, A, S, [49155, 80, 'PSH, ACK'], 'TCP', 'GET / HTTP/1.1'),
+    mk('s-dack', back, 28, S, A, [80, 49155, 'ACK'], 'TCP', 'ACK for the request'),
+    mk('s-fin1', fwd, 35, A, S, [49155, 80, 'FIN, ACK'], 'TCP', 'Client closes: FIN'),
+    mk('s-ack1', back, 42, S, A, [80, 49155, 'ACK'], 'TCP', 'ACK for FIN'),
+    mk('s-fin2', back, 49, S, A, [80, 49155, 'FIN, ACK'], 'TCP', 'Server closes: FIN'),
+    mk('s-ack2', fwd, 56, A, S, [49155, 80, 'ACK'], 'TCP', 'Last ACK'),
+  ],
+}
+
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario]

@@ -1,17 +1,35 @@
 import type { Scenario } from './types'
 import { lastHop } from './simulation'
 
-export type TcpState = 'CLOSED' | 'LISTEN' | 'SYN_SENT' | 'SYN_RCVD' | 'ESTABLISHED'
+export type TcpState =
+  | 'CLOSED'
+  | 'LISTEN'
+  | 'SYN_SENT'
+  | 'SYN_RCVD'
+  | 'ESTABLISHED'
+  | 'FIN_WAIT_1'
+  | 'FIN_WAIT_2'
+  | 'CLOSE_WAIT'
+  | 'LAST_ACK'
+  | 'TIME_WAIT'
 
 const flagsOf = (f: string) => new Set(f.split(/[,\s]+/).filter(Boolean))
 
-/** Handshake transition on sending (`tx`) or receiving (`rx`) a segment with these flags. */
+/** Handshake and teardown transition on sending (`tx`) or receiving (`rx`) a segment with these flags. */
 export function transition(state: TcpState, dir: 'tx' | 'rx', flags: Set<string>): TcpState {
-  const syn = flags.has('SYN'), ack = flags.has('ACK')
+  const syn = flags.has('SYN'), ack = flags.has('ACK'), fin = flags.has('FIN')
   if (dir === 'tx' && syn && !ack && state === 'CLOSED') return 'SYN_SENT'
   if (dir === 'rx' && syn && !ack && (state === 'LISTEN' || state === 'CLOSED')) return 'SYN_RCVD'
   if (dir === 'rx' && syn && ack && state === 'SYN_SENT') return 'ESTABLISHED'
   if (dir === 'rx' && ack && !syn && state === 'SYN_RCVD') return 'ESTABLISHED'
+  // active close (the side that sends FIN first)
+  if (dir === 'tx' && fin && state === 'ESTABLISHED') return 'FIN_WAIT_1'
+  if (dir === 'rx' && ack && !fin && state === 'FIN_WAIT_1') return 'FIN_WAIT_2'
+  if (dir === 'rx' && fin && state === 'FIN_WAIT_2') return 'TIME_WAIT'
+  // passive close
+  if (dir === 'rx' && fin && state === 'ESTABLISHED') return 'CLOSE_WAIT'
+  if (dir === 'tx' && fin && state === 'CLOSE_WAIT') return 'LAST_ACK'
+  if (dir === 'rx' && ack && !fin && state === 'LAST_ACK') return 'CLOSED'
   return state
 }
 
