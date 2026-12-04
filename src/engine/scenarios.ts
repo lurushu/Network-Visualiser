@@ -150,6 +150,16 @@ export const lossyScenario: Scenario = {
   ],
 }
 
+export const windowScenario: Scenario = {
+  id: 'window',
+  nameKey: 'scenario.window.name',
+  descKey: 'scenario.window.desc',
+  nodes: lan,
+  links: lanLinks.map((l) => (l.id === 'l3' ? { ...l, loss: 0.15 } : l)),
+  packets: [],
+  flows: [{ id: 'f', src: 'pc1', dst: 'srv', segments: 12, window: 4, start: 0 }],
+}
+
 const fwd = ['pc1', 'sw', 'rt', 'srv']
 const back = [...fwd].reverse()
 
@@ -172,4 +182,4 @@ export const tcpSessionScenario: Scenario = {
   ],
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario]
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, wanScenario, lossyScenario, windowScenario]

@@ -2,6 +2,7 @@ import type { NetNode, PacketSpec, Scenario, SimState } from './types'
 import { placeholderScenario } from './scenarios'
 import * as topo from './topology'
 import { exportScenario, parseScenario } from './serialize'
+import { expandFlows } from './flow'
 import { resolveLoss } from './loss'
 import { buildPacket, type PacketRequest } from './builder'
 import { clearPositions, savePositions, withSavedPositions } from './layout'
@@ -89,6 +90,9 @@ export function eventsOf(s: Scenario): SimEvent[] {
     .sort((a, b) => a.tick - b.tick)
 }
 
+/** Authored scenario -> simulated scenario: seeded link loss, then simulated flows. */
+const resolve = (s: Scenario, seed: number) => expandFlows(resolveLoss(s, seed), seed)
+
 type Listener = () => void
 
 /** Single shared timeline: everything derives from `time` (in ticks). */
@@ -106,14 +110,14 @@ class Simulation {
   constructor(scenario: Scenario) {
     this.baseNodes = scenario.nodes
     this.source = withSavedPositions(scenario)
-    const prepared = resolveLoss(this.source, 1)
+    const prepared = resolve(this.source, 1)
     this.state = { time: 0, playing: false, speed: 1, seed: 1, scenario: prepared, duration: durationOf(prepared) }
   }
 
   /** Recompute the simulated scenario from `source` (seeded loss + retransmits). */
   private refresh(patch: Partial<SimState> = {}) {
     const seed = patch.seed ?? this.state.seed
-    const scenario = resolveLoss(this.source, seed)
+    const scenario = resolve(this.source, seed)
     const duration = durationOf(scenario)
     // editing can shorten the timeline; never leave the playhead beyond its end
     this.set({ ...patch, seed, scenario, duration, time: Math.min(patch.time ?? this.state.time, duration) })

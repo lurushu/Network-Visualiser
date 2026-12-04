@@ -61,3 +61,16 @@ describe('sim import/export', () => {
     expect(scenario.nodes.find((n) => n.id === 'sw')?.x).toBe(340)
   })
 })
+
+describe('flows in JSON', () => {
+  const withFlow = (patch: Record<string, unknown>) =>
+    parseScenario(wrap({ ...structuredClone(s), flows: [{ id: 'f', src: 'pc1', dst: 'srv', segments: 5, window: 2, start: 0, ...patch }] }))
+  it('accepts a valid flow and rejects bad ones', () => {
+    expect('scenario' in withFlow({})).toBe(true)
+    expect(withFlow({ dst: 'ghost' })).toMatchObject({ error: expect.stringContaining('existing node') })
+    expect(withFlow({ dst: 'pc1' })).toMatchObject({ error: expect.stringContaining('differ') })
+    expect(withFlow({ window: 0 })).toMatchObject({ error: expect.stringContaining('window') })
+    expect(withFlow({ segments: 1000 })).toMatchObject({ error: expect.stringContaining('segments') })
+    expect(withFlow({ id: 'p1' })).toMatchObject({ error: expect.stringContaining('duplicate flow id') })
+  })
+})

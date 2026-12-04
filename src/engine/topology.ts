@@ -59,5 +59,6 @@ export function removeNode(s: Scenario, id: string): Scenario {
     nodes: s.nodes.filter((n) => n.id !== id),
     links: s.links.filter((l) => l.a !== id && l.b !== id),
     packets: s.packets.filter((p) => !p.path.includes(id)),
+    flows: s.flows?.filter((f) => f.src !== id && f.dst !== id),
   }
 }

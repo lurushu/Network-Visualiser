@@ -48,6 +48,19 @@ export interface PacketSpec {
   headers: PacketHeaders
 }
 
+/** A bulk TCP transfer simulated by flow.ts: handshake, sliding window, ACKs, retransmits. */
+export interface FlowSpec {
+  id: string
+  src: string
+  dst: string
+  segments: number
+  /** max unacknowledged segments in flight */
+  window: number
+  start: number
+  /** retransmission timeout in ticks; defaults to 2.5 x path RTT */
+  rto?: number
+}
+
 export interface Scenario {
   id: string
   /** display name for imported scenarios (built-ins use nameKey) */
@@ -57,6 +70,7 @@ export interface Scenario {
   nodes: NetNode[]
   links: NetLink[]
   packets: PacketSpec[]
+  flows?: FlowSpec[]
 }
 
 export interface SimState {

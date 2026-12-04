@@ -73,6 +73,25 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
       return { error: `packets[${i}].headers.l4 needs srcPort, dstPort, flags` }
   }
 
+  if (s.flows !== undefined) {
+    if (!Array.isArray(s.flows)) return { error: 'scenario.flows must be an array' }
+    const flowIds = new Set<string>()
+    for (const [i, f] of s.flows.entries()) {
+      if (!isObj(f) || !isStr(f.id)) return { error: `flows[${i}] needs an id` }
+      if (flowIds.has(f.id) || packetIds.has(f.id)) return { error: `duplicate flow id "${f.id}"` }
+      flowIds.add(f.id)
+      if (!isStr(f.src) || !isStr(f.dst) || !nodeIds.has(f.src) || !nodeIds.has(f.dst))
+        return { error: `flows[${i}] src/dst must be existing node ids` }
+      if (f.src === f.dst) return { error: `flows[${i}] src and dst must differ` }
+      if (!isNum(f.segments) || !Number.isInteger(f.segments) || f.segments < 1 || f.segments > 500)
+        return { error: `flows[${i}].segments must be an integer 1..500` }
+      if (!isNum(f.window) || !Number.isInteger(f.window) || f.window < 1 || f.window > 100)
+        return { error: `flows[${i}].window must be an integer 1..100` }
+      if (!isNum(f.start) || f.start < 0) return { error: `flows[${i}].start must be >= 0` }
+      if (f.rto !== undefined && !(isNum(f.rto) && f.rto > 0)) return { error: `flows[${i}].rto must be > 0` }
+    }
+  }
+
   return {
     scenario: {
       ...(s as unknown as Scenario),
