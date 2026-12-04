@@ -1,5 +1,6 @@
 import type { PacketSpec, Scenario, SimState } from './types'
-import { placeholderScenario } from './scenarios'
+import { placeholderScenario, scenarios } from './scenarios'
+import { clearPositions, savePositions, withSavedPositions } from './layout'
 
 /** Ticks advanced per real second at 1x speed. */
 export const TICKS_PER_SEC = 2
@@ -150,15 +151,23 @@ class Simulation {
   /** Reposition a node; packets follow because positions derive from the scenario. */
   moveNode = (id: string, x: number, y: number) => {
     const { scenario } = this.state
-    this.set({
-      scenario: { ...scenario, nodes: scenario.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) },
-    })
+    const moved = { ...scenario, nodes: scenario.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) }
+    savePositions(moved)
+    this.set({ scenario: moved })
+  }
+  /** Drop saved positions and restore the scenario's original layout. */
+  resetLayout = () => {
+    const original = scenarios.find((s) => s.id === this.state.scenario.id)
+    if (!original) return
+    clearPositions(original.id)
+    this.set({ scenario: original })
   }
   setSpeed = (speed: number) => this.set({ speed })
   loadScenario = (scenario: Scenario) => {
     this.stopLoop()
-    this.set({ scenario, duration: durationOf(scenario), time: 0, playing: false })
+    const laidOut = withSavedPositions(scenario)
+    this.set({ scenario: laidOut, duration: durationOf(laidOut), time: 0, playing: false })
   }
 }
 
-export const sim = new Simulation(placeholderScenario)
+export const sim = new Simulation(withSavedPositions(placeholderScenario))

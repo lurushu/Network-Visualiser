@@ -150,6 +150,12 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
       >
         {t('stage.fit')}
       </button>
+      <button
+        onClick={() => sim.resetLayout()}
+        className="absolute right-3 top-12 rounded-md border border-line bg-panel px-3 py-1.5 text-xs hover:bg-raised"
+      >
+        {t('stage.resetLayout')}
+      </button>
       <SwitchTables />
       <EventLog onSelect={onSelect} />
       <p className="pointer-events-none absolute bottom-3 left-3 text-[11px] text-muted">{t('stage.hint')}</p>
