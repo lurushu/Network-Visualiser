@@ -86,6 +86,9 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
       return { error: `packets[${i}].headers.l2 needs srcMac, dstMac, etherType` }
     if (!isNum(h.l4.srcPort) || !isNum(h.l4.dstPort) || typeof h.l4.flags !== 'string')
       return { error: `packets[${i}].headers.l4 needs srcPort, dstPort, flags` }
+    for (const k of ['seq', 'ack'] as const)
+      if (h.l4[k] !== undefined && !(isNum(h.l4[k]) && Number.isInteger(h.l4[k]) && (h.l4[k] as number) >= 0 && (h.l4[k] as number) <= 4294967295))
+        return { error: `packets[${i}].headers.l4.${k} must be an integer 0..4294967295` }
   }
 
   if (s.flows !== undefined) {

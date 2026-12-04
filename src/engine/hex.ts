@@ -18,7 +18,9 @@ export function toBytes(h: PacketHeaders): number[] {
   const payload = [...new TextEncoder().encode(h.payload)]
   if (arp) return [...eth, ...payload]
   const flags = h.l4.flags.split(/[,\s]+/).reduce((acc, f) => acc | (FLAG_BITS[f] ?? 0), 0)
-  const l4 = [...be16(h.l4.srcPort), ...be16(h.l4.dstPort), flags]
+  const be32 = (n: number) => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff]
+  const nums = h.l4.seq !== undefined || h.l4.ack !== undefined ? [...be32(h.l4.seq ?? 0), ...be32(h.l4.ack ?? 0)] : []
+  const l4 = [...be16(h.l4.srcPort), ...be16(h.l4.dstPort), ...nums, flags]
   const ip = [
     0x45, 0, ...be16(20 + l4.length + payload.length), 0, 0, 0, 0,
     h.l3.ttl, PROTO[h.l3.protocol] ?? 0, 0, 0,

@@ -146,6 +146,8 @@ export const dict = {
     'f.srcPort': 'Src Port',
     'f.dstPort': 'Dst Port',
     'f.flags': 'Flags',
+    'f.seq': 'Seq',
+    'f.ack': 'Ack',
   },
   tr: {
     'app.title': 'Ağ & Paket Simülatörü',
@@ -294,6 +296,8 @@ export const dict = {
     'f.srcPort': 'Kaynak Port',
     'f.dstPort': 'Hedef Port',
     'f.flags': 'Bayraklar',
+    'f.seq': 'Seq',
+    'f.ack': 'Ack',
   },
 } as const
 

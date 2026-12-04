@@ -6,6 +6,8 @@ import type { CwndPoint, FlowSpec, FlowTrace, PacketSpec, Scenario } from './typ
 export const DUP_ACK_THRESHOLD = 3
 export const DEFAULT_QUEUE = 8
 export const MAX_TX = 4 // original transmission + 3 retransmissions
+/** bytes per data segment; sequence numbers advance by this much per segment */
+export const MSS = 1460
 
 type Ev =
   | { tick: number; kind: 'start' }
@@ -91,14 +93,17 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
   const rto = f.rto ?? Math.ceil(2.5 * (pathRtt(s, path) + queueDelay))
   const packets: PacketSpec[] = []
 
-  const make = (id: string, p: string[], start: number, fwd: boolean, flags: string, payload: string): PacketSpec => {
+  // initial sequence numbers: distinct per flow so two flows on one path are told apart in the inspector
+  const isnC = 1000 + fi * 10000, isnS = 5000 + fi * 10000
+  const seqOf = (n: number) => isnC + 1 + (n - 1) * MSS // first byte of data segment n (1-based)
+  const make = (id: string, p: string[], start: number, fwd: boolean, flags: string, payload: string, seq?: number, ack?: number): PacketSpec => {
     const [a, b] = fwd ? [src, dst] : [dst, src]
     return {
       id, path: p, start, hopTicks: 2, lossExempt: true,
       headers: {
         l2: { srcMac: macFromIp(a.ip!), dstMac: macFromIp(b.ip!), etherType: '0x0800 (IPv4)' },
         l3: { srcIp: a.ip!, dstIp: b.ip!, protocol: 'TCP', ttl: 64 },
-        l4: { srcPort: fwd ? 49300 + fi : 80, dstPort: fwd ? 80 : 49300 + fi, flags },
+        l4: { srcPort: fwd ? 49300 + fi : 80, dstPort: fwd ? 80 : 49300 + fi, flags, ...(seq !== undefined ? { seq } : {}), ...(ack !== undefined ? { ack } : {}) },
         payload,
       },
     }
@@ -151,11 +156,11 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
   }
 
   // --- handshake (never lost, so the flow always starts) ---
-  const syn = make(`${f.id}-syn`, path, f.start, true, 'SYN', 'SYN')
+  const syn = make(`${f.id}-syn`, path, f.start, true, 'SYN', 'SYN', isnC)
   const synAt = launch(syn, true)!
-  const synack = make(`${f.id}-synack`, back, synAt, false, 'SYN, ACK', 'SYN-ACK')
+  const synack = make(`${f.id}-synack`, back, synAt, false, 'SYN, ACK', 'SYN-ACK', isnS, isnC + 1)
   const synackAt = launch(synack, true)!
-  const ack0 = make(`${f.id}-ack0`, path, synackAt, true, 'ACK', 'ACK — connection established')
+  const ack0 = make(`${f.id}-ack0`, path, synackAt, true, 'ACK', 'ACK — connection established', isnC + 1, isnS + 1)
   launch(ack0, true)
 
   // --- data transfer ---
@@ -171,7 +176,7 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
     tx.set(seq, k + 1)
     const id = k === 0 ? `${f.id}-seg${seq}` : `${f.id}-seg${seq}-r${k}`
     const note = why === 'fast' ? ' (fast retransmit)' : k === 0 ? '' : ` (retransmission #${k})`
-    const at = launch(make(id, path, t, true, 'PSH, ACK', `seq=${seq}/${f.segments}${note}`))
+    const at = launch(make(id, path, t, true, 'PSH, ACK', `seq=${seq}/${f.segments}${note}`, seqOf(seq), isnS + 1))
     if (at !== undefined) events.push({ fi, tick: at, kind: 'data', seq })
     events.push({ fi, tick: t + rto, kind: 'timeout', seq, tx: k })
   }
@@ -194,13 +199,13 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
    * peer simply answers again), up to MAX_TX times. Returns the tick the pair completed, or
    * undefined if it gave up.
    */
-  const exchange = (name: [string, string], req: [string[], string, string], rsp: [string[], string, string], start: number): number | undefined => {
+  const exchange = (name: [string, string], req: [string[], string, string, number, number], rsp: [string[], string, string, number, number], start: number): number | undefined => {
     let t = start
     for (let k = 0; k < MAX_TX; k++) {
       const sfx = k === 0 ? '' : `-r${k}`
       const note = k === 0 ? '' : ` (retransmission #${k})`
-      const reqAt = launch(make(`${f.id}-${name[0]}${sfx}`, req[0], t, req[0] === path, req[1], req[2] + note))
-      const rspAt = reqAt === undefined ? undefined : launch(make(`${f.id}-${name[1]}${sfx}`, rsp[0], reqAt, rsp[0] === path, rsp[1], rsp[2] + note))
+      const reqAt = launch(make(`${f.id}-${name[0]}${sfx}`, req[0], t, req[0] === path, req[1], req[2] + note, req[3], req[4]))
+      const rspAt = reqAt === undefined ? undefined : launch(make(`${f.id}-${name[1]}${sfx}`, rsp[0], reqAt, rsp[0] === path, rsp[1], rsp[2] + note, rsp[3], rsp[4]))
       if (rspAt !== undefined) return rspAt
       t += rto // the requester's timer fires
     }
@@ -208,12 +213,13 @@ function setupFlow(ctx: Ctx, f: FlowSpec, fi: number): FlowRun | undefined {
   }
   /** Four-way teardown: FIN / ACK, then the receiver's FIN / ACK. The sender closes first. */
   const teardown = (now: number) => {
-    const half = exchange(['fin', 'finack'], [path, 'FIN, ACK', 'FIN: sender has no more data'], [back, 'ACK', 'ACK of the FIN'], now)
+    const finSeq = seqOf(f.segments + 1) // the FIN uses the first sequence number after the data
+    const half = exchange(['fin', 'finack'], [path, 'FIN, ACK', 'FIN: sender has no more data', finSeq, isnS + 1], [back, 'ACK', 'ACK of the FIN', isnS + 1, finSeq + 1], now)
     if (half === undefined) return // gave up: the connection stays half-open
-    exchange(['fin2', 'lastack'], [back, 'FIN, ACK', 'FIN: receiver closes its side'], [path, 'ACK', 'Final ACK'], half + 1)
+    exchange(['fin2', 'lastack'], [back, 'FIN, ACK', 'FIN: receiver closes its side', isnS + 1, finSeq + 1], [path, 'ACK', 'Final ACK', finSeq + 1, isnS + 2], half + 1)
   }
   const sendAck = (a: number, now: number) => {
-    const p = make(`${f.id}-ack${++acks}`, back, now, false, 'ACK', `ack=${a}${a === lastAck ? ' (dup)' : ''}`)
+    const p = make(`${f.id}-ack${++acks}`, back, now, false, 'ACK', `ack=${a}${a === lastAck ? ' (dup)' : ''}`, isnS + 1, seqOf(a))
     lastAck = a
     const at = launch(p)
     if (at !== undefined) events.push({ fi, tick: at, kind: 'ack', ack: a })

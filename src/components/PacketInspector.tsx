@@ -63,7 +63,11 @@ export default function PacketInspector({ selected }: { selected: string | null 
             />
             <Section
               title={t('insp.l4')}
-              rows={[['f.srcPort', pkt.headers.l4.srcPort], ['f.dstPort', pkt.headers.l4.dstPort], ['f.flags', pkt.headers.l4.flags]]}
+              rows={[
+                ['f.srcPort', pkt.headers.l4.srcPort], ['f.dstPort', pkt.headers.l4.dstPort], ['f.flags', pkt.headers.l4.flags],
+                ...(pkt.headers.l4.seq !== undefined ? [['f.seq', pkt.headers.l4.seq] as [Key, number]] : []),
+                ...(pkt.headers.l4.ack !== undefined ? [['f.ack', pkt.headers.l4.ack] as [Key, number]] : []),
+              ]}
             />
             {ttl && (
               <section className="mb-4">

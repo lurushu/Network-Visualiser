@@ -278,8 +278,8 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
             )
           })}
           {packets.map((p) => (
+            <g key={p.spec.id}>
             <circle
-              key={p.spec.id}
               cx={p.x}
               cy={p.y}
               r={selected === p.spec.id ? 9 : 7}
@@ -303,6 +303,13 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
                 onSelect(p.spec.id)
               }}
             />
+            {/* sequence/acknowledgment numbers ride along with TCP packets (hidden when many packets would clutter the view) */}
+            {p.spec.headers.l4.seq !== undefined && packets.length <= 8 && (
+              <text x={p.x} y={p.y - 13} textAnchor="middle" fill="#c9c9d1" fontSize={9} fontFamily="monospace" pointerEvents="none">
+                {`seq ${p.spec.headers.l4.seq}${p.spec.headers.l4.ack !== undefined ? ` ack ${p.spec.headers.l4.ack}` : ''}`}
+              </text>
+            )}
+            </g>
           ))}
         </g>
       </svg>

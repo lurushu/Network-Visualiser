@@ -44,7 +44,8 @@ export interface PacketHeaders {
   l2: { srcMac: string; dstMac: string; etherType: string }
   /** ttl is the value the sender put in the header; see ttl.ts for the value at each hop */
   l3: { srcIp: string; dstIp: string; protocol: string; ttl: number }
-  l4: { srcPort: number; dstPort: number; flags: string }
+  /** seq/ack are the TCP sequence and acknowledgment numbers; absent for protocols without them */
+  l4: { srcPort: number; dstPort: number; flags: string; seq?: number; ack?: number }
   payload: string
 }
 

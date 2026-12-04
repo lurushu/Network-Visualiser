@@ -303,3 +303,16 @@ test('CSV export downloads packets and the event log', async ({ page }) => {
     expect(text.trim().split('\r\n').length).toBeGreaterThan(2)
   }
 })
+
+test('TCP packets carry Seq/Ack numbers on the stage and in the inspector', async ({ page }) => {
+  await page.getByRole('button', { name: 'TCP & Transport' }).click()
+  await scenarioButton(page, /Full TCP session/).click()
+  for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Step', exact: true }).click() // SYN-ACK is in flight
+  await expect(stage(page).getByText(/^seq 5000 ack 1001$/)).toBeVisible()
+  await page.getByRole('button', { name: /^Packet s-synack/ }).focus()
+  await page.keyboard.press('Enter')
+  const insp = page.getByRole('region', { name: 'Packet Inspector' })
+  await expect(insp.getByText('Seq', { exact: true })).toBeVisible()
+  await expect(insp.getByText('5000', { exact: true })).toBeVisible()
+  await expect(insp.getByText('1001', { exact: true })).toBeVisible()
+})

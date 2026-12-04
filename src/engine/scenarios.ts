@@ -1,5 +1,6 @@
 import { traceroute, ttlLoop } from './icmp'
 import { ripUpdates } from './rip'
+import { numbered } from './seqnum'
 import type { PacketSpec, Scenario } from './types'
 
 const mk = (
@@ -185,7 +186,7 @@ export const tlsScenario: Scenario = {
   descKey: 'scenario.tls.desc',
   nodes: lan,
   links: lanLinks,
-  packets: [
+  packets: numbered([
     tls('tls-syn', true, 0, 'SYN', 'TCP SYN to port 443'),
     tls('tls-synack', false, 6, 'SYN, ACK', 'TCP SYN-ACK'),
     tls('tls-ack', true, 12, 'ACK', 'TCP ACK: the TCP connection is up, TLS has not started yet'),
@@ -194,7 +195,7 @@ export const tlsScenario: Scenario = {
     tls('tls-finished', true, 30, 'PSH, ACK', 'TLS Finished: client verified the certificate and derived the keys'),
     tls('tls-request', true, 36, 'PSH, ACK', 'Application data (encrypted): GET / HTTP/1.1'),
     tls('tls-response', false, 42, 'PSH, ACK', 'Application data (encrypted): HTTP/1.1 200 OK'),
-  ],
+  ]),
 }
 
 /** Loading a web page end to end: DNS, then TCP, then TLS, then HTTP. Every step waits for the previous one. */
@@ -218,9 +219,9 @@ export const webScenario: Scenario = {
   descKey: 'scenario.web.desc',
   nodes: lan,
   links: lanLinks,
-  packets: webSteps.map(([fwd, proto, ports, flags, payload], i) =>
+  packets: numbered(webSteps.map(([fwd, proto, ports, flags, payload], i) =>
     mk(`web-${webIds[i]}`, fwd ? FWD : BACK, i * webStep, fwd ? A : S, fwd ? S : A, [ports[0], ports[1], flags], proto, payload),
-  ),
+  )),
 }
 
 export const dnsScenario: Scenario = {
@@ -242,12 +243,12 @@ export const tcpLossScenario: Scenario = {
   descKey: 'scenario.loss.desc',
   nodes: lan,
   links: lanLinks,
-  packets: [
+  packets: numbered([
     { ...mk('syn-1', ['pc1', 'sw', 'rt', 'srv'], 0, A, S, [49154, 80, 'SYN'], 'TCP', 'SYN (lost at the router)'), dropAtHop: 2 },
     mk('syn-2', ['pc1', 'sw', 'rt', 'srv'], 10, A, S, [49154, 80, 'SYN'], 'TCP', 'SYN retransmission after timeout'),
     mk('synack', ['srv', 'rt', 'sw', 'pc1'], 17, S, A, [80, 49154, 'SYN, ACK'], 'TCP', 'SYN-ACK'),
     mk('ack', ['pc1', 'sw', 'rt', 'srv'], 24, A, S, [49154, 80, 'ACK'], 'TCP', 'ACK — connection established'),
-  ],
+  ]),
 }
 
 /** Same LAN, but the uplinks are slow: switch→router takes 6 ticks, router→server 8. */
@@ -398,7 +399,7 @@ export const tcpSessionScenario: Scenario = {
   descKey: 'scenario.session.desc',
   nodes: lan,
   links: lanLinks,
-  packets: [
+  packets: numbered([
     mk('s-syn', fwd, 0, A, S, [49155, 80, 'SYN'], 'TCP', 'SYN'),
     mk('s-synack', back, 7, S, A, [80, 49155, 'SYN, ACK'], 'TCP', 'SYN-ACK'),
     mk('s-ack', fwd, 14, A, S, [49155, 80, 'ACK'], 'TCP', 'ACK'),
@@ -408,7 +409,7 @@ export const tcpSessionScenario: Scenario = {
     mk('s-ack1', back, 42, S, A, [80, 49155, 'ACK'], 'TCP', 'ACK for FIN'),
     mk('s-fin2', back, 49, S, A, [80, 49155, 'FIN, ACK'], 'TCP', 'Server closes: FIN'),
     mk('s-ack2', fwd, 56, A, S, [49155, 80, 'ACK'], 'TCP', 'Last ACK'),
-  ],
+  ]),
 }
 
 /** RIP-style distance-vector routing: four routers, each owning one network, learn the rest from periodic updates. */
