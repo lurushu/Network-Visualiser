@@ -7,6 +7,7 @@ import * as topo from './topology'
 import { exportScenario, parseScenario } from './serialize'
 import { expandFlows } from './flow'
 import { resolveLoss } from './loss'
+import { applyFirewall } from './firewall'
 import { buildFlow, buildPacket, type FlowRequest, type PacketRequest } from './builder'
 import { clearPositions, savePositions, withSavedPositions } from './layout'
 
@@ -95,7 +96,7 @@ const resolve = (s: Scenario, seed: number, lossRate = 0, forcedDrops: string[] 
     ...(lossRate > 0 ? { links: s.links.map((l) => ({ ...l, loss: Math.max(l.loss ?? 0, lossRate) })) } : {}),
     ...(forcedDrops.length ? { forcedDrops } : {}),
   }
-  return expandFlows(resolveLoss(withLoss, seed), seed)
+  return expandFlows(resolveLoss(applyFirewall(withLoss), seed), seed)
 }
 
 type Listener = () => void
@@ -272,6 +273,11 @@ class Simulation {
     this.edit()
   }
   setSpeed = (speed: number) => this.set({ speed })
+  /** Replace the packet filter (rule edits). Counts as editing the scenario. */
+  setFirewall = (firewall: Scenario['firewall']) => {
+    this.source = { ...this.source, firewall }
+    this.edit()
+  }
   /** Extra loss on every link, 0..MAX_LOSS_RATE. A playback setting: does not mark the scenario edited. */
   setLossRate = (rate: number) => this.refresh({ lossRate: Math.min(MAX_LOSS_RATE, Math.max(0, Number.isFinite(rate) ? rate : 0)) })
   /**

@@ -13,12 +13,15 @@ An interactive network and packet simulator for learning. Watch packets travel b
 | Network Overview | A LAN reaching a web server through a switch and router |
 | TCP & Transport | Handshake, loss and retransmission, sliding window, congestion control, bottleneck queues, UDP, TLS 1.3, FIN teardown with TIME_WAIT |
 | DNS & ARP | ARP, DHCP (DORA), NAT/PAT, DNS, and a full web page load (DNS, TCP, TLS, HTTP) |
+| Firewall | An editable first-match rule table (ALLOW / DROP / REJECT by protocol and port) in front of four services: allowed packets turn green, DROP vanishes silently while the client's timeout counts down, REJECT answers at once with a RST or ICMP unreachable; shadowed rules are flagged |
 | Routing & ICMP | Traceroute, a routing loop ending in TTL expiry, RIP convergence and link failure |
 
 ## Features
 
 - **One timeline.** Every packet position, table and TCP state is a pure function of the current tick, so play, pause, step, seek and rewind are always consistent. Loss is seeded: same seed, same result.
 - **Packet Inspector.** Click a packet (or an event-log row) for L2/L3/L4 headers, per-hop TTL, a payload summary and a hex view.
+- **Firewall rule engine.** Edit, reorder and add rules; the rule that just decided a packet lights up and counts its hits. Rules ship inside the scenario JSON.
+- **TCP in detail.** Real Seq/Ack numbers, both ends' state machines, RTO countdowns, RST, TIME_WAIT, a loss-rate slider and a "drop next packet" button.
 - **Live tables.** Switch MAC table, router routing table, NAT/PAT table, RIP table, bottleneck queue gauges and a congestion-window chart.
 - **Topology editor.** Add hosts, switches, routers and servers, link them, edit latency, loss, service time and queue limit, then run ping or traceroute on your own network.
 - **Flow builder.** Start TCP (optionally with congestion control and FIN close) or UDP flows between any two hosts and compare their statistics.

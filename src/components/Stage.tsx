@@ -9,6 +9,7 @@ import { eventsOf, protocolColor, sim, visiblePackets } from '../engine/simulati
 import { tcpStates } from '../engine/tcp'
 import { rtoTimers } from '../engine/tables'
 import TcpStatePanel from './TcpStatePanel'
+import { verdictOf } from '../engine/firewall'
 import { queueDepth } from '../engine/queue'
 import type { NodeKind } from '../engine/types'
 import { findFreeSpot } from '../engine/topology'
@@ -18,6 +19,9 @@ type Tool = 'select' | 'link'
 const KINDS: NodeKind[] = ['host', 'switch', 'router', 'server']
 
 interface View { x: number; y: number; k: number }
+
+/** packet colours set by the firewall's verdict: green passes, red is dropped or refused */
+const FW_COLOR: Record<string, string> = { ALLOW: '#3ecf8e', DROP: '#f87171', REJECT: '#ef4444' }
 
 /** width reserved on the left for the tables overlay when fitting the view */
 const INFO_INSET = 250
@@ -260,7 +264,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
             >
               <rect
                 x={-32} y={-22} width={64} height={44} rx={8} fill="#17171a"
-                stroke={linkFrom === n.id || (sel?.type === 'node' && sel.id === n.id) ? '#3ecf8e' : '#4a4a54'}
+                stroke={linkFrom === n.id || (sel?.type === 'node' && sel.id === n.id) ? '#3ecf8e' : scenario.firewall?.node === n.id ? '#f5a524' : '#4a4a54'}
                 strokeWidth={linkFrom === n.id || (sel?.type === 'node' && sel.id === n.id) ? 2 : 1}
               />
               <text y={-2} textAnchor="middle" fill="#ededef" fontSize={12} fontWeight={600}>{n.label}</text>
@@ -296,7 +300,7 @@ export default function Stage({ selected, onSelect }: { selected: string | null;
               cx={p.x}
               cy={p.y}
               r={selected === p.spec.id ? 9 : 7}
-              fill={protocolColor(p.spec.headers.l3.protocol)}
+              fill={FW_COLOR[verdictOf(scenario.firewall, p.spec) ?? ''] ?? protocolColor(p.spec.headers.l3.protocol)}
               stroke={selected === p.spec.id ? '#fff' : '#0a0a0b'}
               strokeWidth={2}
               className="cursor-pointer"

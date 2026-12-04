@@ -468,4 +468,77 @@ export const ripScenario: Scenario = {
   packets: ripUpdates(ripNodes, ripLinks, 8, 8),
 }
 
-export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, synackLossScenario, rstScenario, tlsScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario]
+/**
+ * Firewall lab: a client behind a packet filter talks to four services. For each service the client
+ * sends a request (TCP SYN or a UDP datagram); if the firewall lets it through, the server answers.
+ */
+const FW_SERVICES = [
+  { id: 'web', label: 'Web :443', proto: 'TCP', port: 443, ip: '203.0.113.10', y: 90 },
+  { id: 'ssh', label: 'SSH :22', proto: 'TCP', port: 22, ip: '203.0.113.22', y: 230 },
+  { id: 'game', label: 'Game :27015', proto: 'UDP', port: 27015, ip: '203.0.113.27', y: 370 },
+  { id: 'dns', label: 'DNS :53', proto: 'UDP', port: 53, ip: '203.0.113.53', y: 510 },
+] as const
+const FW_CLIENT: [string, string] = ['10.0.0.11', 'aa:00:00:00:00:11']
+const fwMac = (ip: string): string => `bb:00:00:00:00:${Number(ip.split('.')[3]).toString(16).padStart(2, '0')}`
+const fwNodes: Scenario['nodes'] = [
+  { id: 'pc1', label: 'Client', kind: 'host', x: 80, y: 300, ip: FW_CLIENT[0] },
+  { id: 'fw', label: 'Firewall', kind: 'router', x: 330, y: 300, ip: '10.0.0.1' },
+  ...FW_SERVICES.map((v) => ({ id: v.id, label: v.label.split(' ')[0], kind: 'server' as const, x: 620, y: v.y, ip: v.ip })),
+]
+const fwLinks: Scenario['links'] = [
+  { id: 'f0', a: 'pc1', b: 'fw' },
+  ...FW_SERVICES.map((v, i) => ({ id: `f${i + 1}`, a: 'fw', b: v.id })),
+]
+const fwPackets = (): PacketSpec[] =>
+  numbered(
+    FW_SERVICES.flatMap((v, i): PacketSpec[] => {
+      const t0 = i * 14
+      const dst: [string, string] = [v.ip, fwMac(v.ip)]
+      const to = ['pc1', 'fw', v.id], from = [v.id, 'fw', 'pc1']
+      const port = 49200 + i
+      if (v.proto === 'TCP')
+        return [
+          mk(`${v.id}-syn`, to, t0, FW_CLIENT, dst, [port, v.port, 'SYN'], 'TCP', `TCP SYN to ${v.label}`),
+          { ...mk(`${v.id}-synack`, from, t0 + 4, dst, FW_CLIENT, [v.port, port, 'SYN, ACK'], 'TCP', 'SYN-ACK'), dependsOn: `${v.id}-syn` },
+          { ...mk(`${v.id}-ack`, to, t0 + 8, FW_CLIENT, dst, [port, v.port, 'ACK'], 'TCP', 'ACK: connection established'), dependsOn: `${v.id}-synack` },
+        ]
+      return [
+        mk(`${v.id}-req`, to, t0, FW_CLIENT, dst, [port, v.port, '-'], 'UDP', `UDP datagram to ${v.label}`),
+        { ...mk(`${v.id}-rsp`, from, t0 + 4, dst, FW_CLIENT, [v.port, port, '-'], 'UDP', 'UDP reply'), dependsOn: `${v.id}-req` },
+      ]
+    }),
+  )
+const fwScenario = (id: string, key: string, rules: Omit<import('./types').FwRule, 'id'>[], defaultAction: import('./types').FwAction): Scenario => ({
+  id,
+  nameKey: `scenario.${key}.name`,
+  descKey: `scenario.${key}.desc`,
+  nodes: fwNodes,
+  links: fwLinks,
+  packets: fwPackets(),
+  firewall: { node: 'fw', untrusted: 'pc1', defaultAction, rules: rules.map((r, i) => ({ ...r, id: `r${i + 1}` })) },
+})
+/** Everything is closed except what is explicitly allowed. */
+export const fwDefaultDenyScenario = fwScenario('fw-default-deny', 'fwdeny', [{ protocol: 'TCP', port: 443, action: 'ALLOW' }], 'DROP')
+/** A campus network: HTTPS is open, UDP is blocked outright, SSH is refused loudly instead of silently. */
+export const fwCampusScenario = fwScenario(
+  'fw-campus',
+  'fwcampus',
+  [
+    { protocol: 'TCP', port: 443, action: 'ALLOW' },
+    { protocol: 'TCP', port: 22, action: 'REJECT' },
+    { protocol: 'UDP', port: null, action: 'DROP' },
+  ],
+  'ALLOW',
+)
+/** The classic mistake: a broad DROP above a specific ALLOW. The ALLOW never gets a chance. */
+export const fwOrderScenario = fwScenario(
+  'fw-order',
+  'fworder',
+  [
+    { protocol: 'TCP', port: null, action: 'DROP' },
+    { protocol: 'TCP', port: 443, action: 'ALLOW' },
+  ],
+  'ALLOW',
+)
+
+export const scenarios: Scenario[] = [placeholderScenario, arpScenario, dhcpScenario, natScenario, dnsScenario, tcpLossScenario, tcpSessionScenario, synackLossScenario, rstScenario, tlsScenario, webScenario, wanScenario, lossyScenario, windowScenario, congestionScenario, bottleneckScenario, sharedScenario, udpScenario, tracerouteScenario, ttlLoopScenario, ripScenario, fwDefaultDenyScenario, fwCampusScenario, fwOrderScenario]

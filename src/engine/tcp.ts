@@ -59,7 +59,8 @@ function connections(s: Scenario): Connection[] {
     if (p.headers.l3.protocol !== 'TCP') continue
     const flags = flagsOf(p.headers.l4.flags)
     const steps = groups.get(connectionKey(p)) ?? []
-    steps.push({ tick: p.start, order: 0, node: p.path[0], dir: 'tx', flags })
+    // a firewall's RST/reject is forged on behalf of the server: the firewall itself is not a TCP endpoint
+    if (!p.id.endsWith('-reject')) steps.push({ tick: p.start, order: 0, node: p.path[0], dir: 'tx', flags })
     // a lost packet never reaches its destination, so there is no receive step
     if (lastHop(p) === p.path.length - 1)
       steps.push({ tick: arrivalAt(s, p, p.path.length - 1), order: 1, node: p.path[p.path.length - 1], dir: 'rx', flags })

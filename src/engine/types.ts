@@ -1,5 +1,26 @@
 export type NodeKind = 'host' | 'switch' | 'router' | 'server'
 
+export type FwAction = 'ALLOW' | 'DROP' | 'REJECT'
+
+/** One firewall rule. `port` null = any port. Rules are checked top to bottom; the first match decides. */
+export interface FwRule {
+  id: string
+  protocol: 'TCP' | 'UDP' | 'ANY'
+  port: number | null
+  action: FwAction
+}
+
+/**
+ * A packet filter on `node`. Only traffic arriving from `untrusted` (a neighbour of the firewall) is
+ * filtered; replies coming back the other way pass (stateful). `defaultAction` applies when no rule matches.
+ */
+export interface Firewall {
+  node: string
+  untrusted: string
+  rules: FwRule[]
+  defaultAction: FwAction
+}
+
 export interface Route {
   /** CIDR, e.g. 10.0.0.0/24 */
   prefix: string
@@ -70,6 +91,10 @@ export interface PacketSpec {
    */
   /** a RIP response: the routes (prefix + metric) the sender advertises */
   rip?: { routes: { prefix: string; metric: number }[] }
+  /** this packet only exists if packet `dependsOn` got through (a reply to a request the firewall may block) */
+  dependsOn?: string
+  /** set by the firewall: id of the rule that decided this packet, or 'default' */
+  fwRule?: string
   nat?: { router: string; dir: 'out' | 'in'; inside: string; outside: string }
   headers: PacketHeaders
 }
@@ -108,6 +133,8 @@ export interface FlowTrace {
 }
 
 export interface Scenario {
+  /** packet filter (see Firewall) */
+  firewall?: Firewall
   /** runtime only (set by the simulation, never exported): packet ids that must be lost */
   forcedDrops?: string[]
   id: string

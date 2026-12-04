@@ -91,6 +91,30 @@ export function parseScenario(text: string): { scenario: Scenario } | { error: s
         return { error: `packets[${i}].headers.l4.${k} must be an integer 0..4294967295` }
   }
 
+  for (const [i, p] of s.packets.entries()) {
+    const q = p as Obj
+    if (q.dependsOn !== undefined && !(isStr(q.dependsOn) && packetIds.has(q.dependsOn)))
+      return { error: `packets[${i}].dependsOn must be the id of another packet` }
+  }
+  if (s.firewall !== undefined) {
+    const f = s.firewall
+    const actions = ['ALLOW', 'DROP', 'REJECT']
+    if (!isObj(f) || !isStr(f.node) || !nodeIds.has(f.node) || !isStr(f.untrusted) || !nodeIds.has(f.untrusted))
+      return { error: 'firewall needs node and untrusted, both existing node ids' }
+    if (!linked.has(`${f.node}|${f.untrusted}`)) return { error: 'firewall.untrusted must be linked to firewall.node' }
+    if (!actions.includes(f.defaultAction as string)) return { error: 'firewall.defaultAction must be ALLOW, DROP or REJECT' }
+    if (!Array.isArray(f.rules)) return { error: 'firewall.rules must be an array' }
+    const ruleIds = new Set<string>()
+    for (const [i, r] of f.rules.entries()) {
+      if (!isObj(r) || !isStr(r.id)) return { error: `firewall.rules[${i}] needs an id` }
+      if (ruleIds.has(r.id)) return { error: `duplicate firewall rule id "${r.id}"` }
+      ruleIds.add(r.id)
+      if (!['TCP', 'UDP', 'ANY'].includes(r.protocol as string)) return { error: `firewall.rules[${i}].protocol must be TCP, UDP or ANY` }
+      if (r.port !== null && !(isNum(r.port) && Number.isInteger(r.port) && r.port >= 1 && r.port <= 65535)) return { error: `firewall.rules[${i}].port must be null or 1..65535` }
+      if (!actions.includes(r.action as string)) return { error: `firewall.rules[${i}].action must be ALLOW, DROP or REJECT` }
+    }
+  }
+
   if (s.flows !== undefined) {
     if (!Array.isArray(s.flows)) return { error: 'scenario.flows must be an array' }
     const flowIds = new Set<string>()

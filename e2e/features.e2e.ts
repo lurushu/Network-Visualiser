@@ -358,3 +358,48 @@ test('SYN-ACK loss shows the server RTO countdown', async ({ page }) => {
   await page.getByRole('slider', { name: 'Tick' }).fill('8')
   await expect(stage(page).getByText(/^RTO 8$/)).toBeVisible() // lost at tick 6, resent at 16
 })
+
+test('firewall: rules light up when they decide a packet, and a rule order mistake can be fixed by reordering', async ({ page }) => {
+  await page.getByRole('button', { name: 'Firewall' }).click()
+  await scenarioButton(page, /Rule order mistake/).click()
+  const slider = page.getByRole('slider', { name: 'Tick' })
+  await expect(page.getByText(/Never matches/)).toHaveCount(1) // the ALLOW under the broad DROP
+  await expect(page.getByTestId('fw-rule-r1')).not.toHaveAttribute('data-glow', 'true')
+  await slider.fill('3') // the HTTPS SYN reached the firewall at tick 2 and the broad DROP (rule 1) took it
+  await expect(page.getByTestId('fw-rule-r1')).toHaveAttribute('data-glow', 'true')
+  await expect(page.getByTestId('fw-rule-r2')).not.toHaveAttribute('data-glow', 'true')
+  // fix the order: move the ALLOW up
+  await page.getByRole('button', { name: 'Move rule up 2' }).click()
+  await expect(page.getByText(/Never matches/)).toHaveCount(0)
+  await slider.fill('3')
+  await expect(page.getByTestId('fw-rule-r2')).toHaveAttribute('data-glow', 'true') // now the ALLOW decides the HTTPS SYN
+  await slider.fill('5') // the server answers only because the firewall let the SYN through
+  await expect(page.getByRole('button', { name: /^Packet web-synack/ })).toBeVisible()
+})
+
+test('firewall: a DROP rule starts a client timeout countdown, a REJECT answers at once with a RST', async ({ page }) => {
+  await page.getByRole('button', { name: 'Firewall' }).click()
+  await scenarioButton(page, /Default deny/).click()
+  const slider = page.getByRole('slider', { name: 'Tick' })
+  await slider.fill('19') // SSH SYN left at 14, reached the firewall at 16 and vanished: client timer running
+  await expect(stage(page).getByText(/^RTO /)).toBeVisible()
+  await scenarioButton(page, /Campus network/).click()
+  await slider.fill('17') // the RST left the firewall at tick 16 and is on its way to the client
+  await page.getByRole('button', { name: /^Packet ssh-syn-reject/ }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Packet Inspector' }).getByText('RST, ACK')).toBeVisible()
+})
+
+test('firewall: add, change and remove a rule', async ({ page }) => {
+  await page.getByRole('button', { name: 'Firewall' }).click()
+  await scenarioButton(page, /Default deny/).click()
+  await expect(page.getByTestId(/^fw-rule-/)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Add rule' }).click()
+  await expect(page.getByTestId(/^fw-rule-/)).toHaveCount(2)
+  await page.getByTestId('fw-rule-r2').getByLabel('Action').selectOption('REJECT')
+  await expect(page.getByTestId('fw-rule-r2').getByLabel('Action')).toHaveValue('REJECT')
+  await page.getByTestId('fw-rule-r2').getByLabel('Port').fill('22')
+  await page.getByTestId('fw-rule-r2').getByLabel('Port').blur()
+  await page.getByRole('button', { name: 'Remove rule 2' }).click()
+  await expect(page.getByTestId(/^fw-rule-/)).toHaveCount(1)
+})

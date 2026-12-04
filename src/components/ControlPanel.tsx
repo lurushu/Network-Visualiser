@@ -10,6 +10,7 @@ import PacketBuilder from './PacketBuilder'
 import { confirmDiscard } from './guard'
 import { inModule, moduleById } from '../modules'
 import PacketInspector from './PacketInspector'
+import FirewallPanel from './FirewallPanel'
 
 const btn =
   'rounded-md border border-line bg-raised px-3 py-1.5 text-xs font-medium text-fg hover:border-[#3a3a42] disabled:opacity-40'
@@ -134,6 +135,7 @@ export default function ControlPanel({ selected, onSelect, module }: { selected:
           )}
         </div>
 
+        <FirewallPanel />
         <FlowStatsTable />
 
         <PacketBuilder onCreated={onSelect} />
